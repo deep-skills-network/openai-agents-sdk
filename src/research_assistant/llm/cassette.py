@@ -9,8 +9,19 @@ cassette with no network access, and an unknown request fails loudly
 Determinism: request content must be identical between recording and replay.
 Recording and replay therefore run research and tool calls sequentially
 (`Settings.effective_concurrency`), and volatile fields (item ids, encrypted
-reasoning, status) are dropped from keys. Prompt, schema or model changes
-change the keys, which is the point: re-record after behaviour changes.
+reasoning, status) are dropped from keys.
+
+A model key covers everything the model is shown or told: instructions, the
+conversation, each tool's name, description and parameter schema, handoffs,
+the output JSON schema and the behavioural model settings. Editing a tool
+docstring, adding a parameter, changing an output field or a temperature
+therefore makes replay fail loudly, which is the point: re-record after any
+behaviour change.
+
+What keys cannot cover is the outside world. Recorded search results are a
+snapshot; a provider that changes its response shape or content is caught by
+strict response contracts (`tools/sources.py`) and the scheduled drift check
+(`evals/drift.py`), not by replay.
 """
 
 from __future__ import annotations
@@ -23,7 +34,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from agents import Model, ModelResponse, Usage
+from agents import Model, ModelResponse, ModelSettings, Usage
 from openai.types.responses import ResponseOutputItem
 from openai.types.responses.response_usage import InputTokensDetails, OutputTokensDetails
 from pydantic import BaseModel, TypeAdapter
@@ -34,8 +45,19 @@ from research_assistant.schemas import SourceKind
 from research_assistant.tools.evidence import RawHit
 from research_assistant.tools.http import ToolError
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # v2: keys include tool schemas, output schema and model settings
 VOLATILE_KEYS = {"id", "status", "encrypted_content", "created_at", "response_id"}
+# Model settings that change transport or bookkeeping, not what the model does.
+NON_BEHAVIOURAL_SETTINGS = {
+    "metadata",
+    "extra_headers",
+    "extra_query",
+    "timeout",
+    "retry",
+    "store",
+    "include_usage",
+    "preserve_raw_usage",
+}
 _OUTPUT_ITEM: TypeAdapter[Any] = TypeAdapter(ResponseOutputItem)
 
 
@@ -59,19 +81,54 @@ def _plain(obj: Any) -> Any:
     return obj
 
 
+def _tool_contract(tool: Any) -> dict[str, Any]:
+    """What the model sees of a tool: its name, description and parameter schema."""
+    return {
+        "name": getattr(tool, "name", str(tool)),
+        "description": getattr(tool, "description", None),
+        "parameters": _plain(getattr(tool, "params_json_schema", None)),
+        "strict": getattr(tool, "strict_json_schema", None),
+    }
+
+
+def _output_contract(output_schema: Any) -> Any:
+    if output_schema is None:
+        return None
+    name = getattr(output_schema, "name", None)
+    schema = getattr(output_schema, "json_schema", None)
+    return {
+        "name": name() if callable(name) else str(name),
+        "schema": _plain(schema()) if callable(schema) else None,
+    }
+
+
+def _settings_contract(model_settings: ModelSettings | None) -> dict[str, Any]:
+    if model_settings is None:
+        return {}
+    data = model_settings.to_json_dict()
+    return _plain({k: v for k, v in data.items() if k not in NON_BEHAVIOURAL_SETTINGS})
+
+
 def model_key(
     role: str,
     system: str | None,
     input: Any,
     tools: list[Any],
     output_schema: Any,
+    model_settings: ModelSettings | None = None,
+    handoffs: list[Any] | None = None,
 ) -> str:
-    schema_name = getattr(output_schema, "name", None)
     payload = {
         "system": system or "",
         "input": _plain(input),
-        "tools": sorted(getattr(t, "name", str(t)) for t in tools),
-        "output": schema_name() if callable(schema_name) else str(schema_name),
+        "tools": sorted(
+            (_tool_contract(t) for t in tools), key=lambda c: json.dumps(c, sort_keys=True)
+        ),
+        "handoffs": sorted(
+            getattr(h, "tool_name", None) or getattr(h, "name", str(h)) for h in handoffs or []
+        ),
+        "output": _output_contract(output_schema),
+        "settings": _settings_contract(model_settings),
     }
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:20]
     return f"{role}:{digest}"
@@ -110,7 +167,10 @@ class Cassette:
                 raise FileNotFoundError(f"cassette not found: {p}")
             data = json.loads(p.read_text(encoding="utf-8"))
             if data.get("format") != FORMAT_VERSION:
-                raise ValueError(f"unsupported cassette format in {p}")
+                raise ValueError(
+                    f"cassette {p} has format {data.get('format')}, expected {FORMAT_VERSION}: "
+                    "re-record it with `evals.run --record`"
+                )
             cassette = cls(p, mode, data["meta"], data["model"], data["search"])
         else:
             cassette = cls(
@@ -167,7 +227,12 @@ class Cassette:
     # ------------------------------------------------------------ search
     def record_search(self, key: str, hits: list[RawHit] | None, error: ToolError | None) -> None:
         entry: dict[str, Any] = (
-            {"error": str(error), "source": error.source, "retryable": error.retryable}
+            {
+                "error": str(error),
+                "source": error.source,
+                "retryable": error.retryable,
+                "kind": error.kind,
+            }
             if error
             else {"hits": [dict(h.__dict__) for h in hits or []]}
         )
@@ -178,7 +243,10 @@ class Cassette:
         entry = self._next(self.search, key)
         if "error" in entry:
             raise ToolError(
-                entry["source"], entry["error"].split(": ", 1)[-1], retryable=entry["retryable"]
+                entry["source"],
+                entry["error"].split(": ", 1)[-1],
+                retryable=entry["retryable"],
+                kind=entry.get("kind", "error"),
             )
         return [RawHit(**h) for h in entry["hits"]]
 
@@ -191,7 +259,8 @@ class Cassette:
                     f"No recording for request {key!r} in {self.path.name} "
                     f"(recorded with prompts {self.meta.get('prompt_version')}, "
                     f"now {PROMPT_VERSION}). "
-                    "Prompts, schemas or inputs changed: re-record the cassette."
+                    "Prompts, tool or output schemas, model settings or inputs changed: "
+                    "re-record the cassette."
                 )
             i = self._cursor.get(key, 0)
             self._cursor[key] = i + 1
@@ -247,7 +316,9 @@ class RecordingModel(Model):
             tracing,
             **kwargs,
         )
-        key = model_key(self.role, system_instructions, input, tools, output_schema)
+        key = model_key(
+            self.role, system_instructions, input, tools, output_schema, model_settings, handoffs
+        )
         self.cassette.record_model(key, response)
         return response
 
@@ -270,9 +341,10 @@ class ReplayingModel(Model):
         tracing,
         **kwargs,
     ):
-        return self.cassette.replay_model(
-            model_key(self.role, system_instructions, input, tools, output_schema)
+        key = model_key(
+            self.role, system_instructions, input, tools, output_schema, model_settings, handoffs
         )
+        return self.cassette.replay_model(key)
 
     def stream_response(self, *args: Any, **kwargs: Any) -> Any:
         raise NotImplementedError("Cassettes replay Runner.run, not streamed token output.")

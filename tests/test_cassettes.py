@@ -102,6 +102,97 @@ def test_key_ignores_volatile_fields() -> None:
     assert model_key("writer", "s", a, [], None) != model_key("planner", "s", a, [], None)
 
 
+# ---- keys cover everything the model is shown (tool contracts, schemas, settings)
+
+
+def _search_tool(doc: str, extra_param: bool = False):
+    from agents import function_tool
+
+    async def search_web(query: str) -> str:
+        return ""
+
+    async def search_web_v2(query: str, year: int) -> str:
+        return ""
+
+    fn = search_web_v2 if extra_param else search_web
+    fn.__doc__ = doc
+    return function_tool(fn, name_override="search_web")
+
+
+def test_key_changes_when_tool_description_changes() -> None:
+    a = _search_tool("Search the web for current information.")
+    b = _search_tool("Search the web. Prefer this for vendor documentation.")
+    assert model_key("agent", "s", "q", [a], None) != model_key("agent", "s", "q", [b], None)
+
+
+def test_key_changes_when_tool_parameters_change() -> None:
+    a = _search_tool("Search the web.")
+    b = _search_tool("Search the web.", extra_param=True)
+    assert model_key("agent", "s", "q", [a], None) != model_key("agent", "s", "q", [b], None)
+
+
+def test_key_changes_when_output_schema_changes() -> None:
+    from agents import AgentOutputSchema
+    from pydantic import BaseModel
+
+    class Brief(BaseModel):
+        title: str
+
+    class BriefV2(BaseModel):
+        title: str
+        risks: list[str]
+
+    BriefV2.__name__ = "Brief"  # same name, different fields: only the schema differs
+    ka = model_key("writer", "s", "q", [], AgentOutputSchema(Brief))
+    kb = model_key("writer", "s", "q", [], AgentOutputSchema(BriefV2))
+    assert ka != kb
+
+
+def test_key_covers_behavioural_settings_only() -> None:
+    from agents import ModelSettings
+
+    base = model_key("writer", "s", "q", [], None, ModelSettings(temperature=0.2))
+    hotter = model_key("writer", "s", "q", [], None, ModelSettings(temperature=0.9))
+    tagged = model_key(
+        "writer", "s", "q", [], None, ModelSettings(temperature=0.2, metadata={"run": "42"})
+    )
+    assert base != hotter
+    assert base == tagged  # bookkeeping fields must not break replay
+    assert model_key("writer", "s", "q", [], None) == model_key(
+        "writer", "s", "q", [], None, ModelSettings()
+    )
+
+
+async def test_tool_docstring_edit_breaks_replay(tmp_path, monkeypatch) -> None:
+    """End to end: record, edit a tool description, replay must miss (not silently pass)."""
+    from research_assistant.tools import function_tools
+
+    path = tmp_path / "c.json"
+    request = ResearchRequest(query=COMPARATIVE_QUERY, workflow="single")
+    rec = _settings(tmp_path, cassette=str(path), cassette_record=True)
+    assert (await ResearchService(rec, persist=False).run(request)).status != "failed"
+
+    reset_registry()
+    monkeypatch.setattr(
+        function_tools.search_web, "description", "Search the web. Edited after recording."
+    )
+    rep = _settings(
+        tmp_path, model_provider=ModelProvider.REPLAY, cassette=str(path), cassette_record=False
+    )
+    outcome = await ResearchService(rep, persist=False).run(request)
+    assert outcome.status == "failed"
+    assert "Cassette replay miss" in (outcome.message or "")
+
+
+def test_old_format_cassette_is_rejected(tmp_path) -> None:
+    from research_assistant.llm.cassette import Cassette
+
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps({"format": 1, "meta": {}, "model": {}, "search": {}}))
+    with pytest.raises(ValueError, match="re-record"):
+        Cassette.open(str(path), "replay")
+
+
 def test_config_validation(tmp_path) -> None:
     with pytest.raises(ValueError, match="RA_CASSETTE"):
         _settings(tmp_path, model_provider=ModelProvider.REPLAY)

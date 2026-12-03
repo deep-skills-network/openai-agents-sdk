@@ -15,8 +15,13 @@ Replay (no keys, no network):
 uv run python -m evals.run --replay cassettes/dev-evaluator.json --gate
 ```
 
-CI replays every `cassettes/*.json` on each pull request. Re-record after any intended change
-to prompts, schemas, tools or the model, and review the diff before committing.
+CI replays every `cassettes/*.json` on each pull request and warns about cassettes older than
+30 days. Re-record after any intended change to prompts, tool descriptions or parameters,
+output schemas, model settings or the model, and review the diff before committing. Cassettes
+from before format 2 must be re-recorded.
+
+Replay cannot see search providers change after recording; the weekly
+`tool-drift` workflow checks that (see the testing-modes doc).
 
 ---
 

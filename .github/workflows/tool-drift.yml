@@ -1,0 +1,40 @@
+name: tool-drift
+
+# Weekly check that the live search APIs still match what the cassettes recorded.
+# Talks to search providers only, never to a model, so it costs no tokens.
+# Shape drift (response contract violation) fails the job; content drift and
+# stale cassettes are warnings. See docs/testing-modes.md.
+on:
+  schedule:
+    - cron: "17 3 * * 1"  # Mondays 03:17 UTC (off the hour to avoid scheduler peaks)
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: "Recorded searches to re-run"
+        default: "6"
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # higher GitHub search rate limit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Check providers against contracts and cassettes
+        env:
+          TAVILY_KEY: ${{ secrets.TAVILY_API_KEY }}
+          SAMPLE: ${{ inputs.sample || '6' }}
+        run: |
+          # Probe Tavily when a key is configured, otherwise the keyless Wikipedia fallback.
+          if [ -n "$TAVILY_KEY" ]; then
+            export RA_SEARCH_BACKEND=tavily TAVILY_API_KEY="$TAVILY_KEY"
+          else
+            export RA_SEARCH_BACKEND=wikipedia
+          fi
+          uv run python -m evals.drift --sample "$SAMPLE"

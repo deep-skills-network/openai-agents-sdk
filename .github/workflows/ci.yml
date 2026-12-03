@@ -45,6 +45,7 @@ jobs:
       - name: Eval gate (replayed live cassettes)
         if: hashFiles('cassettes/*.json') != ''
         run: |
+          uv run python -m evals.drift --staleness-only  # warns on cassettes older than 30 days
           for c in cassettes/*.json; do
             uv run python -m evals.run --replay "$c" --gate
           done

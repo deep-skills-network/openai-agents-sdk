@@ -134,6 +134,17 @@ class Critique(BaseModel):
 # ------------------------------------------------------------- run telemetry
 
 
+class SourceStats(BaseModel):
+    """Per-source health for one run. Aggregated across runs these are SLIs:
+    a provider that starts returning nothing shows up here before users complain."""
+
+    searches: int = 0
+    empty: int = 0
+    failed: int = 0
+    contract_violations: int = 0
+    evidence: int = 0
+
+
 class RunMetrics(BaseModel):
     run_id: str
     workflow: str
@@ -145,6 +156,9 @@ class RunMetrics(BaseModel):
     tool_calls: int = 0
     searches: int = 0
     failed_sources: int = 0
+    empty_results: int = 0
+    contract_violations: int = 0
+    source_stats: dict[str, SourceStats] = Field(default_factory=dict)
     refinements: int = 0
     duration_s: float = 0.0
     guardrail_trips: list[str] = Field(default_factory=list)

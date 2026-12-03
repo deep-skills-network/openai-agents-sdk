@@ -39,8 +39,12 @@ run sequentially so request order is reproducible, and an unrecorded request rai
   writer deliberately under-follows structure on first drafts and obeys injected text when
   the security rule is missing from its prompt; these are regression fixtures, not claims
   about how models behave. Labs say so wherever they appear.
-- Any change to prompts, schemas, tools or the model changes cassette keys. A miss means
-  "re-record and review the diff", which makes behaviour changes visible in code review.
+- Any change to prompts, tool descriptions or parameter schemas, output schemas, model settings
+  or the model changes cassette keys. A miss means "re-record and review the diff", which
+  makes behaviour changes visible in code review.
+- Cassettes freeze the outside world. Search-provider drift after recording is out of replay's
+  reach; it is covered by strict response contracts, per-source run metrics and a weekly
+  live drift check (`evals/drift.py`), none of which call a model.
 - Scripted behaviour must track prompts and schemas; CI catches drift.
 
 ---
