@@ -25,10 +25,13 @@ MAX_RETRY_AFTER_S = 10.0
 class ToolError(RuntimeError):
     """A tool failed in a way the workflow should handle, not crash on."""
 
-    def __init__(self, source: str, message: str, *, retryable: bool = False) -> None:
+    def __init__(
+        self, source: str, message: str, *, retryable: bool = False, kind: str = "error"
+    ) -> None:
         super().__init__(f"{source}: {message}")
         self.source = source
         self.retryable = retryable
+        self.kind = kind  # "error" or "contract" (provider response shape changed)
 
 
 def make_client(*, timeout_s: float, user_agent: str) -> httpx.AsyncClient:

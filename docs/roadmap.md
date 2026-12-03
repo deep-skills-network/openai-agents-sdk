@@ -27,6 +27,14 @@ OpenAI Agents SDK. Deployed to Vercel (Hobby) as a single function.
 
 `infra/` holds the placeholders for Level 3.
 
+## Course content backlog
+
+- **FS-AGT-04 (proposed): provider drift behind green replays.** A case study and M08 exercise:
+  the search provider renames a response field; with lenient parsing every replay and every
+  eval stays green while live answers lose their GitHub evidence. Learners find it from the
+  per-source `empty` signal, add the contract, and wire the weekly drift check. Reuses
+  `tools/contracts.py`, `evals/drift.py` and the `source_stats` metrics added in this release.
+
 ---
 
 <!-- skillup-branding:start -->

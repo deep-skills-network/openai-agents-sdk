@@ -19,7 +19,7 @@ from agents.run_config import ToolExecutionConfig
 from research_assistant.budget import RunBudget
 from research_assistant.config import Settings
 from research_assistant.llm.providers import ModelFactory
-from research_assistant.schemas import ProgressEvent, SourceKind
+from research_assistant.schemas import ProgressEvent, SourceKind, SourceStats
 from research_assistant.tools.evidence import EvidenceStore
 from research_assistant.tools.sources import SearchProvider
 
@@ -36,6 +36,7 @@ class ResearchContext:
     events: asyncio.Queue[ProgressEvent] = field(default_factory=asyncio.Queue)
     tool_calls: int = 0
     failed_sources: int = 0
+    source_stats: dict[str, SourceStats] = field(default_factory=dict)
     guardrail_trips: list[str] = field(default_factory=list)
     user_id: str = "anonymous"  # trusted identity, set by the API layer, never by the model
 
@@ -45,6 +46,9 @@ class ResearchContext:
 
     def warn(self, message: str) -> None:
         self.emit(message, "warning")
+
+    def stats_for(self, source: SourceKind) -> SourceStats:
+        return self.source_stats.setdefault(source.value, SourceStats())
 
     # ------------------------------------------------------------- running
     async def run_agent(

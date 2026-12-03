@@ -3,6 +3,11 @@
 Swapping Tavily for another web search API should touch one class, not an
 agent. Providers know nothing about agents, budgets or evidence ids; they
 just return `RawHit`s or raise `ToolError`.
+
+Every live adapter validates the raw response against a contract
+(`tools/contracts.py`) before mapping it. A provider that renames a field
+fails loudly as a "response contract violation" instead of returning an
+empty list that looks like "no results".
 """
 
 from __future__ import annotations
@@ -19,6 +24,13 @@ import httpx
 
 from research_assistant.config import SearchBackend, Settings
 from research_assistant.schemas import SourceKind
+from research_assistant.tools.contracts import (
+    CrossrefResponse,
+    GitHubSearchResponse,
+    TavilyResponse,
+    WikipediaResponse,
+    parse_contract,
+)
 from research_assistant.tools.evidence import RawHit
 from research_assistant.tools.http import ToolError, request_json
 
@@ -57,9 +69,9 @@ class TavilySearch:
             headers={"Authorization": f"Bearer {self.api_key}"},
             json={"query": query, "max_results": limit, "search_depth": "basic"},
         )
+        response = parse_contract(TavilyResponse, data, self.name)
         return [
-            RawHit(title=r.get("title", ""), url=r.get("url", ""), snippet=r.get("content", ""))
-            for r in data.get("results", [])[:limit]
+            RawHit(title=r.title, url=r.url, snippet=r.content) for r in response.results[:limit]
         ]
 
 
@@ -86,14 +98,14 @@ class WikipediaSearch:
                 "format": "json",
             },
         )
-        hits = data.get("query", {}).get("search", [])
+        response = parse_contract(WikipediaResponse, data, self.name)
         return [
             RawHit(
-                title=h["title"],
-                url="https://en.wikipedia.org/wiki/" + quote(h["title"].replace(" ", "_")),
-                snippet=h.get("snippet", ""),
+                title=h.title,
+                url="https://en.wikipedia.org/wiki/" + quote(h.title.replace(" ", "_")),
+                snippet=h.snippet,
             )
-            for h in hits[:limit]
+            for h in response.query.search[:limit]
         ]
 
 
@@ -119,15 +131,16 @@ class GitHubSearch:
             headers=headers,
             params={"q": query, "sort": "stars", "order": "desc", "per_page": limit},
         )
+        response = parse_contract(GitHubSearchResponse, data, self.name)
         hits = []
-        for r in data.get("items", [])[:limit]:
+        for r in response.items[:limit]:
+            licence = (r.license.spdx_id if r.license else None) or "unknown"
             meta = (
-                f"{r.get('description') or ''} | stars: {r.get('stargazers_count')}"
-                f" | last push: {r.get('pushed_at')} | license: "
-                f"{(r.get('license') or {}).get('spdx_id', 'unknown')}"
-                f" | archived: {r.get('archived')}"
+                f"{r.description or ''} | stars: {r.stargazers_count}"
+                f" | last push: {r.pushed_at or 'never'} | license: {licence}"
+                f" | archived: {r.archived}"
             )
-            hits.append(RawHit(title=r["full_name"], url=r["html_url"], snippet=meta))
+            hits.append(RawHit(title=r.full_name, url=r.html_url, snippet=meta))
         return hits
 
 
@@ -156,16 +169,16 @@ class CrossrefSearch:
             max_retries=self.max_retries,
             params=params,
         )
+        response = parse_contract(CrossrefResponse, data, self.name)
         hits = []
-        for w in data.get("message", {}).get("items", [])[:limit]:
-            title = (w.get("title") or ["(untitled)"])[0]
-            year = ((w.get("issued") or {}).get("date-parts") or [[None]])[0][0]
-            venue = (w.get("container-title") or [""])[0]
-            authors = ", ".join(
-                a.get("family", "") for a in (w.get("author") or [])[:3] if a.get("family")
-            )
-            snippet = f"{authors} ({year}). {venue}. {w.get('abstract', '')}"
-            hits.append(RawHit(title=title, url=f"https://doi.org/{w['DOI']}", snippet=snippet))
+        for w in response.message.items[:limit]:
+            title = w.title[0] if w.title else "(untitled)"
+            parts = w.issued.date_parts if w.issued else []
+            year = parts[0][0] if parts and parts[0] else None
+            venue = w.container_title[0] if w.container_title else ""
+            authors = ", ".join(a.family for a in w.author[:3] if a.family)
+            snippet = f"{authors} ({year}). {venue}. {w.abstract}"
+            hits.append(RawHit(title=title, url=f"https://doi.org/{w.DOI}", snippet=snippet))
         return hits
 
 

@@ -41,9 +41,15 @@ uv run python -m evals.run --replay cassettes/dev-evaluator.json --gate
 ```
 
 What to know:
-- **Keys are content-based.** Changing a prompt, schema, tool or model changes the requests, so
-  replay fails with `CassetteMissError` and tells you to re-record. That's the feature: it turns
-  silent behaviour drift into a visible diff in review.
+- **Keys cover everything the model is shown.** A model call's key hashes the instructions, the
+  conversation so far (including every tool output), each tool's name, description and
+  parameter schema, handoffs, the output JSON schema and the behavioural model settings
+  (temperature, tool choice, …; bookkeeping such as `metadata` is excluded). Edit a tool
+  docstring, add a parameter, rename an output field or change a setting, and replay fails with
+  `CassetteMissError` and tells you to re-record. That's the feature: it turns silent behaviour
+  drift into a visible diff in review.
+- **Changes in your own tool output are caught too.** If you change how a tool formats its
+  results, the next model call's input changes, so its key changes and replay misses.
 - **Order is reproducible** because recording and replay run research and tool calls
   sequentially (`Settings.effective_concurrency`). Live runs keep full concurrency.
 - **Cost in replay** is reported at the recorded model's price, so a replay report shows what the
@@ -52,6 +58,29 @@ What to know:
   scripted mode, because you can't make a real model fabricate on cue.
 - **Never record secrets or user data.** Record from the eval set, not production traffic, unless
   you redact first.
+- **Cassettes age.** CI warns when a cassette is older than 30 days
+  (`uv run python -m evals.drift --staleness-only`).
+
+## What replay does not cover: tool drift
+
+A cassette freezes the outside world at recording time. Replay proves *your* code still behaves
+the same against those recorded search results; it cannot notice that a provider has since
+changed. Two kinds of change matter:
+
+| Drift | Example | Caught by | Result |
+|---|---|---|---|
+| **Shape** | Tavily renames `content` to `snippet` | response contracts in every adapter (`tools/contracts.py`) and the weekly drift check | `ToolError` "response contract violation", failed source, job fails |
+| **Content** | same query now returns different pages | weekly drift check: URL overlap with the recorded results | warning; re-record if behaviour should be re-baselined |
+
+```bash
+uv run python -m evals.drift                    # contract probes + a sample of recorded searches
+uv run python -m evals.drift --sample 10        # re-run more recorded searches
+```
+
+The drift check calls search APIs only, never a model, so it costs no tokens. It runs weekly in
+`.github/workflows/tool-drift.yml`. In production, the per-source signals in
+[slos.md](slos.md) (empty-result rate, evidence per source, contract violations) catch the same
+drift on real traffic.
 
 ## Scripted
 

@@ -41,19 +41,27 @@ async def run_search(ctx: ResearchContext, source: SourceKind, query: str) -> st
             "Work with the evidence you have."
         )
     ctx.tool_calls += 1
+    stats = ctx.stats_for(source)
+    stats.searches += 1
     provider = ctx.providers[source]
     try:
         hits = await provider.search(query, RESULTS_PER_SEARCH)
     except ToolError as exc:
         ctx.failed_sources += 1
+        stats.failed += 1
+        if exc.kind == "contract":
+            stats.contract_violations += 1
         ctx.warn(f"{source.value} search failed: {exc}")
         return (
             f"SEARCH_FAILED ({source.value}): {exc}. "
             "Continue with other sources; do not invent results."
         )
     if not hits:
+        # Not an error, but a silent-failure signal: watch the rate per source.
+        stats.empty += 1
         return f"NO_RESULTS ({source.value}) for '{query}'."
     evidence = [ctx.evidence.add(source, h) for h in hits]
+    stats.evidence += len(evidence)
     return render_for_model(evidence)
 
 

@@ -12,6 +12,24 @@ then set targets with your stakeholders.
 | Quality | LLM judge pass rate on sampled runs, calibrated vs humans | ≥ 85% |
 | Cost per run | `metrics.cost_usd` | p95 ≤ $0.02 |
 | Injection flags | runs with `guardrail_trips` containing injection | tracked; spikes trigger review |
+| Empty-result rate, per source | `metrics.source_stats[src].empty` / `.searches` | alert on a jump vs the 7-day baseline |
+| Evidence per run, per source | `metrics.source_stats[src].evidence` | alert when a source's median drops to 0 |
+| Contract violations | `metrics.contract_violations` | 0; any occurrence pages the owner of that adapter |
+
+### Why the per-source rows exist
+
+Search providers fail silently. An API that renames a field, changes ranking or starts
+returning nothing still answers HTTP 200, and the run still "succeeds" on the remaining
+sources. The success rate stays green while answer quality quietly drops. Three layers catch
+this, from fastest to slowest:
+
+1. **Response contracts** (`tools/contracts.py`): a changed shape raises a "response contract
+   violation" on the first request instead of becoming an empty list.
+2. **Per-source signals** (this table): a provider whose empty-result rate jumps, or whose
+   evidence count falls to zero, is visible on a dashboard before anyone files a complaint.
+3. **Scheduled drift check** (`.github/workflows/tool-drift.yml`, `evals/drift.py`): weekly,
+   compares live results with what the cassettes recorded. See
+   [testing-modes.md](testing-modes.md#what-replay-does-not-cover-tool-drift).
 
 ## Where the numbers come from
 
