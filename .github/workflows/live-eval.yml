@@ -1,0 +1,36 @@
+name: live-eval
+
+# Bounded live evaluation against the real model and search APIs.
+# Manual only: it spends money. Configure OPENAI_API_KEY and TAVILY_API_KEY as
+# repository secrets, and keep RA_MAX_COST_USD low.
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Number of dev cases to run"
+        default: "8"
+
+permissions:
+  contents: read
+
+jobs:
+  live-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: live-eval
+    env:
+      RA_MODEL_PROVIDER: openai
+      RA_SEARCH_BACKEND: tavily
+      RA_MAX_COST_USD: "0.03"
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run python -m evals.run --gate --judge --limit ${{ inputs.limit }} --concurrency 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-eval-report
+          path: evals/reports/

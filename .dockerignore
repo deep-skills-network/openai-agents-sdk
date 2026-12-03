@@ -1,0 +1,13 @@
+.venv
+.git
+.data
+.env
+.env.*
+**/__pycache__
+modules
+tests
+evals
+docs
+reference
+.github
+*.ipynb

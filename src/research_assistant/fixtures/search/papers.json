@@ -1,0 +1,32 @@
+[
+ {
+  "title": "A Survey on Evaluation of LLM-based Agents",
+  "url": "https://doi.fixtures.example/survey-agent-eval",
+  "snippet": "Reviews benchmarks and methodologies for evaluating autonomous agents, including task success, trajectory quality, safety and cost. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Judging LLM-as-a-Judge: Reliability and Bias",
+  "url": "https://doi.fixtures.example/llm-judge-bias",
+  "snippet": "Studies position bias, verbosity bias and self-preference in LLM judges, and recommends calibration against human labels. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Indirect Prompt Injection Attacks on Tool-Using Agents",
+  "url": "https://doi.fixtures.example/indirect-injection-agents",
+  "snippet": "Demonstrates that instructions embedded in retrieved content can redirect tool-using agents and evaluates layered mitigations. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Retrieval-Augmented Generation for Knowledge-Intensive Tasks",
+  "url": "https://doi.fixtures.example/rag-knowledge",
+  "snippet": "Combines a parametric language model with non-parametric retrieval to improve factuality on knowledge-intensive tasks. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Cost-Aware Routing Across Language Models",
+  "url": "https://doi.fixtures.example/cost-aware-routing",
+  "snippet": "Routes queries between small and large models to reduce cost while maintaining quality, using a learned difficulty estimator. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Multi-Agent Collaboration: When Does It Help?",
+  "url": "https://doi.fixtures.example/multi-agent-when",
+  "snippet": "Finds that multi-agent decomposition helps on parallelisable tasks but increases token cost and error propagation on sequential ones. (Synthetic offline fixture; not a real source.)"
+ }
+]

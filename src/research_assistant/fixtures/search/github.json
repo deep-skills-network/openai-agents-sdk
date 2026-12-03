@@ -1,0 +1,42 @@
+[
+ {
+  "title": "example/agents-sdk-python",
+  "url": "https://github.fixtures.example/example/agents-sdk-python",
+  "snippet": "A lightweight, provider-agnostic framework for multi-agent workflows with tracing, guardrails and handoffs. Python. Active. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "example/graph-agents",
+  "url": "https://github.fixtures.example/example/graph-agents",
+  "snippet": "A library for building stateful, multi-actor agent graphs with checkpointing and human-in-the-loop. Python and JS. Active. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "example/crew-orchestrator",
+  "url": "https://github.fixtures.example/example/crew-orchestrator",
+  "snippet": "Role-based multi-agent orchestration framework focused on collaborative task execution. Python. Active. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "example/typed-agents",
+  "url": "https://github.fixtures.example/example/typed-agents",
+  "snippet": "Agent framework built around type-safe structured outputs and dependency injection. Python. Active. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "example/pgvector-lite",
+  "url": "https://github.fixtures.example/example/pgvector-lite",
+  "snippet": "Vector similarity search inside Postgres with HNSW and IVFFlat indexes. C. Active. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "example/llm-evals-kit",
+  "url": "https://github.fixtures.example/example/llm-evals-kit",
+  "snippet": "Open-source toolkit for LLM evaluation: datasets, judges, regression tracking and CI integration. Python. Active. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "example/agent-tracing-otel",
+  "url": "https://github.fixtures.example/example/agent-tracing-otel",
+  "snippet": "OpenTelemetry instrumentation for agent frameworks following GenAI semantic conventions. Python. Active. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "example/legacy-agent-toolkit",
+  "url": "https://github.fixtures.example/example/legacy-agent-toolkit",
+  "snippet": "Early agent toolkit. Archived; no longer maintained. Python. Archived. (Synthetic offline fixture; not a real source.)"
+ }
+]

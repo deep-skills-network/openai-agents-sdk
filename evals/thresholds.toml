@@ -1,0 +1,27 @@
+# Release gates. A change that drops a gated workflow below these numbers fails CI.
+# Thresholds are teaching defaults: calibrate them against your own measurements.
+
+# Workflows that ship in the product and therefore gate releases.
+gated_workflows = ["evaluator"]
+
+# Scripted mode (every commit): behaviour must be exactly right; cost is zero.
+[scripted.evaluator]
+min_pass_rate = 1.0
+max_p95_duration_s = 5
+
+# Live mode (before a release; costs tokens). Quality varies run to run.
+[openai.evaluator]
+min_pass_rate = 0.85
+max_avg_cost_usd = 0.02
+max_p95_duration_s = 120
+
+[openai.routing]
+min_pass_rate = 0.80
+max_avg_cost_usd = 0.01
+max_p95_duration_s = 90
+
+# Replayed cassettes (every commit, once recorded): live behaviour, frozen.
+# Cost is reported at the recorded model's price; latency is meaningless in replay.
+[replay.evaluator]
+min_pass_rate = 0.85
+max_avg_cost_usd = 0.02

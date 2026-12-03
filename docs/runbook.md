@@ -1,0 +1,48 @@
+# Runbook
+
+Start every investigation with the **run id** (shown in the UI log, the API result and every
+log line) and the **prompt version** (`/api/health`).
+
+## Symptom → first checks
+
+| Symptom (as users report it) | Likely causes | First checks |
+|---|---|---|
+| "Reports suddenly cite things that don't exist" | Prompt or model change; writer fault | `guardrail_trips` contains `citation_guardrail`; compare `PROMPT_VERSION` with the last good run; run `evals.run` on the dev set |
+| "It's much slower than last week" | Provider latency; a source timing out and retrying; more refinements | `metrics.duration_s`, `failed_sources`, `refinements`; span durations in logs (`span` events) |
+| "Answers are thinner, fewer sources" | A source failing silently (429s); budget too low | `failed_sources > 0` and `degraded` rate; source error warnings in logs |
+| "Our bill jumped" | More model calls per run (planner over-planning, refinement loop), traffic spike, abuse | `avg_model_calls` and `cost_usd` in eval report vs baseline; request counts per client; access token rotation |
+| "It recommends a vendor I never heard of" | Indirect prompt injection | `guardrail_trips` with injection flags; the evidence URL; check the writer prompt still contains the untrusted-data rule |
+| 504 on Vercel | Run exceeded 300 s | `RA_RUN_TIMEOUT_S` must be < 300; lower `RA_MAX_SEARCHES` or `RA_MAX_REFINEMENTS` |
+
+## Rollback
+
+1. Vercel → Deployments → promote the last good deployment (immediate).
+2. Revert the offending commit (prompt, model pin or code) in a PR.
+3. Add the failing case to `evals/datasets/dev.jsonl` so it can never regress silently again.
+
+## Postmortem template
+
+- Summary (what users saw, for how long)
+- Detection (how we found out, and how we should have found out)
+- Root cause (mechanism, not "the model was wrong")
+- What made it silent
+- Fixes: immediate, preventive (test/eval/guardrail), detective (metric/alert)
+
+---
+
+<!-- skillup-branding:start -->
+## About the mentor
+
+**Sanjay Negi** brings 23+ years of industry experience and helps experienced software engineers and technology leaders transition into high-value AI roles, including **AI Engineer**, **Forward Deployed Engineer**, and **GenAI Architect**. He has trained more than 1,100 experienced engineers.
+
+<p align="center">
+  <img src="assets/SkillUpWithSanjay.png" alt="#SkillUpWithSanjay logo" width="60">
+</p>
+
+<p align="center">
+  <strong>#SkillUpWithSanjay</strong><br>
+  <a href="https://www.sanjaynegi.in" target="_blank" rel="noopener noreferrer">Website</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://www.linkedin.com/in/sanjay-negi-ai/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+</p>
+<!-- skillup-branding:end -->

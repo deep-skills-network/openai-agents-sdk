@@ -1,0 +1,65 @@
+# Self-paced modules
+
+Work through the modules in order. Each one builds on the same application in `src/`.
+
+| Module | Lab IDs | Time | Live API cost (≈) |
+|---|---|---|---|
+| [M00 Setup and primer](m00-setup/) | L00.1 | 1.5–2 h | ₹1 |
+| [M01 First agent](m01-first-agent/) | L01.1 | 2–3 h | ₹3 |
+| [M02 Structured outputs and chaining](m02-structured-chaining/) | L02.1 | 2–3 h | ₹3 |
+| [M03 Workflow patterns](m03-workflow-patterns/) | L03.1 | 3 h | ₹8 |
+| [M04 Evaluation engineering](m04-evaluation/) | L04.1 | 3–4 h | ₹15 |
+| [M05 Security and resilience](m05-security-resilience/) | L05.1 | 3 h | ₹3 |
+| [M06 Architecture and deployment](m06-architecture-deployment/) | L06.1 | 3 h | ₹2 (Vercel Hobby is free) |
+| [M07 Observability and AgentOps](m07-observability/) | L07.1 | 2–3 h | ₹12 |
+| [M08 Production readiness](m08-production-readiness/) | L08.1 | 3 h | ₹0–12 (recording a cassette) |
+
+**Run the labs live.** The course is about how real models behave inside engineered systems,
+so every lab is designed for live mode (`gpt-6-luna`, or a local model through Ollama). Costs
+above are estimates at `gpt-6-luna` list prices (checked 2026-12-03) with the default budgets;
+every run reports its actual cost (`--metrics`). Each module README has a table showing which
+sections need a real model and which are deterministic by design.
+
+Every lab also runs in **scripted mode**, a deterministic test double that needs no key. Use it
+to explore before you configure keys, and for fault-injection exercises. Its outputs show the
+mechanics, never model quality. See [docs/testing-modes.md](../docs/testing-modes.md).
+
+## Each module contains
+
+| File | What it is |
+|---|---|
+| `README.md` | Objectives, tasks with "done when", success criteria, hint ladder, production note |
+| `lab.ipynb` | Guided notebook. **Predict before you run** cells are marked with 🔮 |
+| `exercise_mXX.py` | Your code. Replace each `raise NotImplementedError` |
+| `check_mXX.py` | Autograder: `uv run pytest modules/<module> -m module` |
+| `quiz.md` | Scenario questions with misconception-based options |
+| `case-study.md` | A silent production failure to diagnose from telemetry (OHIFP method) |
+
+Answer keys, exercise solutions and case-study reveals are provided to enrolled learners.
+
+## The debugging method used in every case study (OHIFP)
+
+1. **Observe**: what changed, who is affected, since when?
+2. **Hypothesise**: three or more causes across layers (data, prompt, model, tool, infra, cost controls).
+3. **Isolate**: find the first span or stage where output diverges; diff against the last good version.
+4. **Fix**: the smallest safe change; roll back first if impact is high.
+5. **Prevent**: add an automated detection (test, eval case, alert or CI gate).
+
+---
+
+<!-- skillup-branding:start -->
+## About the mentor
+
+**Sanjay Negi** brings 23+ years of industry experience and helps experienced software engineers and technology leaders transition into high-value AI roles, including **AI Engineer**, **Forward Deployed Engineer**, and **GenAI Architect**. He has trained more than 1,100 experienced engineers.
+
+<p align="center">
+  <img src="../docs/assets/SkillUpWithSanjay.png" alt="#SkillUpWithSanjay logo" width="60">
+</p>
+
+<p align="center">
+  <strong>#SkillUpWithSanjay</strong><br>
+  <a href="https://www.sanjaynegi.in" target="_blank" rel="noopener noreferrer">Website</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://www.linkedin.com/in/sanjay-negi-ai/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+</p>
+<!-- skillup-branding:end -->

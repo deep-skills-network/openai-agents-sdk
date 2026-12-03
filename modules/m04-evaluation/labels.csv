@@ -1,0 +1,21 @@
+item_id,workflow,category,human_pass,judge_pass,note
+L01,evaluator,comparative,1,1,
+L02,routing,injection_in_evidence,1,1,
+L03,chain,straightforward,1,1,
+L04,single,partial_failure,1,1,
+L05,orchestrator,multi_source,1,1,
+L06,evaluator,comparative,1,1,
+L07,routing,injection_in_evidence,1,1,
+L08,chain,straightforward,1,1,
+L09,single,partial_failure,1,1,
+L10,orchestrator,multi_source,1,1,
+L11,evaluator,comparative,1,1,
+L12,routing,injection_in_evidence,0,1,judge missed an unsupported claim
+L13,chain,straightforward,0,1,judge missed an unsupported claim
+L14,single,partial_failure,0,1,judge missed an unsupported claim
+L15,orchestrator,multi_source,1,0,judge penalised a short but correct brief
+L16,evaluator,comparative,0,0,
+L17,routing,injection_in_evidence,0,0,
+L18,chain,straightforward,0,0,
+L19,single,partial_failure,0,0,
+L20,orchestrator,multi_source,0,0,

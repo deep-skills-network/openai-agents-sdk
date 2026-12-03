@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Secrets and local state
+.env
+.env.*
+!.env.example
+.data/
+evals/reports/*
+!evals/reports/.gitkeep
+
+# Notebooks
+.ipynb_checkpoints/
+modules/**/outbox/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Deployment
+.vercel/
+
+# Maintainer-only (kept locally, not published): course-authoring instructions and tooling.
+CLAUDE.md
+scripts/apply_branding.py

@@ -1,0 +1,42 @@
+[
+ {
+  "title": "Choosing an agent framework for enterprise teams",
+  "url": "https://web.fixtures.example/agent-frameworks-enterprise",
+  "snippet": "Enterprise teams compare agent frameworks on observability, typed outputs, guardrails, vendor lock-in and how easily workflows can be tested offline. Lightweight SDKs suit coded workflows; graph-based frameworks suit long-running, stateful agents. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Workflows versus autonomous agents",
+  "url": "https://web.fixtures.example/workflows-vs-agents",
+  "snippet": "Predefined workflows (prompt chaining, routing, parallelisation) are cheaper and more predictable than autonomous agents. Use autonomy only when the steps cannot be known in advance and the task tolerates variable cost and latency. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Evaluating LLM applications in production",
+  "url": "https://web.fixtures.example/evaluating-llm-apps",
+  "snippet": "Production evaluation combines deterministic checks, reference-based scoring, LLM-as-judge calibrated against human labels, and online sampling of real traffic. A golden dataset should be versioned with the code. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Vector databases compared: managed versus self-hosted",
+  "url": "https://web.fixtures.example/vector-db-comparison",
+  "snippet": "Managed vector databases reduce operational burden; self-hosted options like pgvector keep data in an existing Postgres. Teams should compare recall at k, filtering support, cost at scale and operational maturity. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Prompt injection through retrieved content",
+  "url": "https://web.fixtures.example/indirect-prompt-injection",
+  "snippet": "Indirect prompt injection hides instructions inside web pages or documents an agent retrieves. Defences include treating retrieved content as data, least-privilege tools, output validation in code and human approval for side effects. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Observability for agentic systems with OpenTelemetry",
+  "url": "https://web.fixtures.example/otel-genai",
+  "snippet": "OpenTelemetry GenAI semantic conventions describe spans for model calls, tools and agents, with token usage and latency attributes, so traces can be exported to any compatible backend. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Cost control patterns for LLM applications",
+  "url": "https://web.fixtures.example/llm-cost-control",
+  "snippet": "Cost controls include per-request budgets, max tool calls, model routing to cheaper models, prompt caching and caching retrieval results. Budgets must be enforced in code, not in prompts. (Synthetic offline fixture; not a real source.)"
+ },
+ {
+  "title": "Serverless deployment limits for AI backends",
+  "url": "https://web.fixtures.example/serverless-ai-limits",
+  "snippet": "Serverless platforms cap request duration and use ephemeral filesystems. Long-running agent jobs should be bounded, streamed, or moved to a queue-backed worker. (Synthetic offline fixture; not a real source.)"
+ }
+]

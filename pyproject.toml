@@ -1,0 +1,101 @@
+[project]
+name = "research-assistant"
+version = "0.1.0"
+description = "OpenAI Agents SDK course: the Engineering Research Assistant, a production-grade agentic AI reference project."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Sanjay Negi" }]
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "openai-agents==0.26.2",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "python-dotenv>=1.2.4",
+    "structlog>=26.1.0",
+    "tenacity>=9.2.1",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.optional-dependencies]
+# Vendor-neutral tracing export (module 7). Kept optional so the Vercel bundle stays small.
+otel = [
+    "opentelemetry-sdk>=1.45.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.0",
+]
+
+[project.scripts]
+research-assistant = "research_assistant.cli:main"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.0.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "respx>=0.22.0",
+    "ruff>=0.17.6",
+]
+notebooks = [
+    "ipykernel>=7.0.0",
+    "jupyterlab>=4.4.0",
+    "nbclient>=0.11.0",
+    "nbformat>=5.10.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.14.0"]
+build-backend = "uv_build"
+
+# ---------------------------------------------------------------- tooling
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["modules/**/*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "ASYNC", "S", "RUF", "PT", "LOG"]
+ignore = [
+    "S101",   # assert is fine in tests
+    "RUF001", # allow unicode punctuation in prompts
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PT011", "PT018"]
+"modules/**" = ["S", "E501", "PT011", "PT018", "RUF100"]
+"evals/**" = ["S311"]
+
+[tool.pyright]
+include = ["src", "tests", "evals"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+reportMissingTypeStubs = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests", "modules"]
+pythonpath = ["modules", "."]
+python_files = ["test_*.py", "check_*.py"]
+markers = [
+    "live: needs real API keys and network; skipped unless RA_LIVE_TESTS=1",
+    "module: autograder checks for a self-paced module",
+]
+addopts = "-ra --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning:websockets.*"]
+
+[tool.coverage.run]
+source = ["src/research_assistant"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 75
+show_missing = true
+skip_covered = true
+
+# ---------------------------------------------------------------- deployment
+
+# Vercel discovers the FastAPI `app` in ./app.py (see docs/deployment/vercel.md).
