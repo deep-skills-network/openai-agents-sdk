@@ -68,7 +68,8 @@ def deterministic_checks(case: Case, outcome: ResearchOutcome, max_searches: int
         Check(
             "status",
             outcome.status == case.expected_status,
-            f"expected {case.expected_status}, got {outcome.status}",
+            f"expected {case.expected_status}, got {outcome.status}"
+            + (f" ({outcome.message[:240]})" if outcome.message else ""),
         ),
         Check(
             "budget",

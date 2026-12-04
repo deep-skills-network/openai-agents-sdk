@@ -19,7 +19,18 @@ from research_assistant.config import ModelProvider, Settings
 from research_assistant.llm.cassette import Cassette, RecordingModel, ReplayingModel
 from research_assistant.llm.scripted import ScriptedModel
 
-ROLES = ("router", "planner", "researcher", "writer", "evaluator", "assistant", "manager", "judge")
+ROLES = (
+    "router",
+    "planner",
+    "researcher",
+    "writer",
+    "evaluator",
+    "assistant",
+    "manager",
+    "judge",
+    "triage",  # course demos: handoffs (M03)
+    "specialist",
+)
 
 
 def open_cassette(settings: Settings, label: str) -> Cassette | None:

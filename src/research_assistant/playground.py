@@ -97,8 +97,11 @@ def collect_spans() -> SpanCollector:
 
 def lab_mode(live_for: str, estimate: str) -> Settings:
     """Print which mode a lab is running in and what that means. Returns the Settings."""
+    from research_assistant.config import ENV_FILE
+
     settings = Settings()
     provider = settings.model_provider.value
+    print(f"Settings from: {ENV_FILE or 'environment variables only (no .env found)'}")
     if provider in ("openai", "ollama"):
         model = settings.openai_model if provider == "openai" else settings.ollama_model
         print(
@@ -116,8 +119,8 @@ def lab_mode(live_for: str, estimate: str) -> Settings:
         print(f"  This lab is designed to run live for {live_for} (≈ {estimate}).")
         print("  Outputs below show the mechanics; they are not evidence of model behaviour.")
         print(
-            "  To switch: set RA_MODEL_PROVIDER=openai (see docs/testing-modes.md)"
-            " and restart the kernel."
+            "  To switch: set RA_MODEL_PROVIDER=openai in the .env at the repo root"
+            " (docs/getting-started.md), then restart the kernel."
         )
     return settings
 

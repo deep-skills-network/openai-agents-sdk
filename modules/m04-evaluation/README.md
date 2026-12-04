@@ -23,7 +23,7 @@ M03 complete. Live judge runs cost tokens: use `--limit` and a low `RA_MAX_COST_
 
 ## How to run this lab
 
-This course is designed to be run against a real model. Set `RA_MODEL_PROVIDER=openai` (or `ollama`) as described in [docs/testing-modes.md](../../docs/testing-modes.md). Every lab also runs in **scripted mode** (a deterministic test double, no key needed), which shows the mechanics but is not evidence of model behaviour.
+Open `lab.ipynb` in VS Code (select the `.venv` kernel) or JupyterLab (`uv run jupyter lab`); [docs/getting-started.md](../../docs/getting-started.md#5-open-a-lab-in-vs-code-or-jupyterlab) has the steps. The course is designed to be run against a real model: set `RA_MODEL_PROVIDER=openai` (or `ollama`) in the `.env` at the repo root. Every lab also runs in **scripted mode** (a deterministic test double, no key needed), which shows the mechanics but is not evidence of model behaviour. The lab's first cell prints which `.env` it loaded and which mode you're in.
 
 | Lab section | Best mode | Why |
 |---|---|---|
@@ -31,6 +31,56 @@ This course is designed to be run against a real model. Set `RA_MODEL_PROVIDER=o
 | 3 Compare patterns on the dev set | **live** (8-case sample) | Pass rates against a real model; scripted runs the full set |
 | 4 LLM judge | **live** | Judge bias is a property of real models |
 | 5–6 Calibration, error bars | any | Static labels and statistics |
+
+## Commands for this module
+
+Run these from the repo root, in a terminal (VS Code: *Terminal → New Terminal*). `uv run` runs each command inside the project's environment; [docs/getting-started.md](../../docs/getting-started.md) explains the setup.
+
+**Compare all six patterns on the dev set (task 2).** Runs each of the 20 cases in
+`evals/datasets/dev.jsonl` through every workflow, scores them with the deterministic checks and
+writes a report. `--limit 5` runs only the first five cases, which is much cheaper in live mode.
+
+```bash
+uv run python -m evals.run --workflow all
+uv run python -m evals.run --workflow all --limit 5
+```
+
+**You should see** a header with the mode, model and prompt version; a table with one row per
+workflow (cases, pass rate, average cost, model calls, tokens, p95 duration); and a **Failed
+cases** table naming the check that failed for each case and why. The report is saved to `evals/reports/latest.md`,
+with a timestamped copy next to it.
+
+**Add the LLM judge.** `--judge` also scores each brief with the judge model (relevance,
+completeness, support). It adds a model call per case, so it costs more in live mode.
+
+```bash
+uv run python -m evals.run --workflow evaluator --judge --limit 5
+```
+
+**Run the release gate (task 6).** `--gate` compares the results with `evals/thresholds.toml` and
+exits with an error if any threshold fails, which is how CI blocks a release. Without
+`--workflow` it runs the gated workflow (`evaluator`). Run it on the held-out set too.
+
+```bash
+uv run python -m evals.run --gate
+uv run python -m evals.run --gate --dataset heldout
+```
+
+**You should see** the report, then `Gate passed.`, or the list of thresholds that failed and a
+non-zero exit code. After adding your own case to `dev.jsonl`, run the gate again.
+
+**Check your exercise.** Runs this module's autograder: `-m module` selects the checks, and `-k` narrows them to the ones whose names contain a word. In VS Code you can run the same checks from the **Testing** panel.
+
+```bash
+uv run pytest modules/m04-evaluation -m module
+uv run pytest modules/m04-evaluation -m module -k "missing_sections"
+uv run pytest modules/m04-evaluation -m module -k "kappa"
+uv run pytest modules/m04-evaluation -m module -k "wilson"
+```
+
+The `-k` lines check one part at a time: `missing_sections` for `missing_sections`; `kappa` for `cohen_kappa`; `wilson` for `wilson_interval`.
+
+**You should see** `skipped` for parts you haven't started, `passed` for parts that meet every rule, and for a failure a message naming the rule you missed.
 
 ## Starter state
 

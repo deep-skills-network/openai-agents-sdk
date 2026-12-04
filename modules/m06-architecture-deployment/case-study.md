@@ -45,6 +45,19 @@ RA_MODEL_PROVIDER=openai  RA_MAX_SEARCHES=12  RA_MAX_REFINEMENTS=4  RA_RUN_TIMEO
 
 > Synthetic scenario based on documented Vercel Hobby limits (verified 2026-12-03).
 
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+- **Observe:** failures are exactly 300.0 s, comparative questions only (more searches, more refinements).
+- **Isolate:** the platform kills the function at 300 s (`FUNCTION_INVOCATION_TIMEOUT`), so the app never reaches its own timeout (600 s), never logs `run.finished` and never streams a result; tokens spent before the kill are still billed.
+- **Root cause:** application deadline set above the platform's hard limit, plus budgets that make long runs likely.
+- **Fix:** `RA_RUN_TIMEOUT_S` ≤ 240; restore `RA_MAX_SEARCHES=5`, `RA_MAX_REFINEMENTS=2`; for longer research runs, use topology B (job + worker) on a host without the limit.
+- **Prevention:** validate at start-up that `RA_RUN_TIMEOUT_S < platform limit − margin` when `VERCEL` is set (add a `Settings` validator); a deployment smoke test with a comparative query; alert on 504 rate. Ship JSON logs to a store with longer retention than Hobby's 1 hour.
+
+</details>
+
 ---
 
 <!-- skillup-branding:start -->

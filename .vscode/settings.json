@@ -1,0 +1,20 @@
+{
+  // Course defaults for this workspace. Your user settings still apply everywhere else.
+
+  // Notebooks run with their own folder as the working directory, the same as JupyterLab,
+  // so relative paths in labs (exercise_mXX.py, labels.csv) resolve.
+  "jupyter.notebookFileRoot": "${fileDirname}",
+
+  // Testing panel: run the test suite and the module autograders with pytest.
+  // pyproject.toml already tells pytest where the tests and checks are.
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+
+  // New terminals activate .venv, so `pytest` works too (the docs use `uv run pytest`).
+  "python.terminal.activateEnvironment": true,
+
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true
+  }
+}

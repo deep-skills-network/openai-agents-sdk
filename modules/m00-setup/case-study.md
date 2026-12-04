@@ -60,9 +60,31 @@ build,run_id,status,output_tokens,report_chars,evaluator_verdict
 5. **Fix:** the smallest safe change today.
 6. **Prevention:** one automated check that would have caught this before Monday.
 
-Write your answers, then compare with the reveal (enrolled learners).
+Write your answers, then compare with the reveal at the end.
 
 > This scenario is synthetic. Version numbers are illustrative; the failure mode is real.
+
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+**Scope:** only build 413 runs, and only those with `output_tokens == 1024` exactly (3 of 4 sampled).
+A hard ceiling at a round number is a configuration limit, not model behaviour.
+
+**Hypotheses:** (1) dependency upgrade changed a default; (2) prompt changed; (3) provider-side model update; (4) infra/timeouts truncating streams.
+
+**Evidence:** no app or prompt change (deploy history); identical image recipe but different resolved versions (freeze diff) because `pyproject` uses `>=` and no lockfile; the exact 1024 ceiling suggests a default `max_tokens`/`max_output_tokens` introduced or changed by the SDK upgrade. A provider update (3) would not produce an exact round-number ceiling. Infra truncation (4) would show errors or varying lengths.
+
+**Root cause:** unpinned dependencies resolved to a newer SDK whose default output limit differs; long briefs are truncated, and the evaluator rejects the truncated drafts.
+
+**Fix:** roll back to build 412's image, or set the output limit explicitly in `ModelSettings`; then commit a lockfile.
+
+**Prevention:** commit `uv.lock`, install with `uv sync --locked` in CI and the Dockerfile; add an eval check on report completeness (required sections present, output not ending mid-sentence) and an alert on output-token distributions hitting a hard ceiling.
+
+**Common wrong paths:** blaming the model provider; increasing the timeout; editing the prompt to say "write longer".
+
+</details>
 
 ---
 

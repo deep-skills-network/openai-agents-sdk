@@ -63,34 +63,66 @@ Six interchangeable workflow patterns run the same task so you can **measure** t
 | Module | Theme | You leave with |
 |---|---|---|
 | [M00](modules/m00-setup/) | Setup, repo tour, Pydantic and asyncio for agents | A working live environment, the test modes, primer self-check |
-| [M01](modules/m01-first-agent/) | From business problem to first agent | Problem brief, a traced tool-using agent, a 5-case baseline |
+| [M01](modules/m01-first-agent/) | From business problem to first agent | Problem brief, your first SDK agent with loop handling, a traced run, a 5-case baseline |
 | [M02](modules/m02-structured-chaining/) | Structured outputs, tools, prompt chaining, context | Typed pipeline with budgets enforced in code |
-| [M03](modules/m03-workflow-patterns/) | Routing, parallelisation, orchestrator-workers, handoffs | Pattern comparison with measured cost and latency |
+| [M03](modules/m03-workflow-patterns/) | Routing, parallelisation, orchestrator-workers, handoffs | Pattern comparison with measured cost and latency; two patterns you built with the SDK |
 | [M04](modules/m04-evaluation/) | Evaluation engineering | Eval harness, calibrated judge, evaluator-optimizer loop |
 | [M05](modules/m05-security-resilience/) | Guardrails, prompt injection, HITL, resilience | Threat model, red-team results, fault-tolerant runs |
 | [M06](modules/m06-architecture-deployment/) | Architecture, state, topology, deployment | FastAPI + SSE service on Vercel, Docker image |
 | [M07](modules/m07-observability/) | Observability, cost, latency, AgentOps | Traces, structured logs, SLIs, an incident investigation |
 | [M08](modules/m08-production-readiness/) | Versioning, CI/CD gates, release, review | Eval-gated pipeline, runbook, architecture review |
 
-Each module has a **lab notebook**, an **autograded exercise**, a **quiz** with
-misconception-based answers, and a **silent-failure case study** with a reveal.
+Each module has a **lab notebook**, an **autograded exercise**, a **quiz** with explained
+answers, and a **silent-failure case study** with a reveal.
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/getting-started/installation/). Windows, macOS and Linux.
+You need [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/)
+(uv installs Python 3.12 for you). Windows, macOS and Linux. New to uv, or want every step
+explained? Follow **[docs/getting-started.md](docs/getting-started.md)** instead (20–30 min).
+
+**1. Get the code and install it.** `uv sync` creates `.venv/` in the repo with the exact
+dependency versions from `uv.lock`; `--all-groups` adds the test tools and notebook support.
 
 ```bash
 git clone https://github.com/deep-skills-network/openai-agents-sdk.git
 cd openai-agents-sdk
-uv sync --all-groups            # Python 3.12 + locked dependencies
-cp .env.example .env            # set RA_MODEL_PROVIDER=openai + OPENAI_API_KEY (or ollama)
-uv run research-assistant workflows
-uv run research-assistant ask "Compare open-source agent frameworks for enterprise use" --workflow evaluator --metrics
-uv run research-assistant serve  # web UI at http://127.0.0.1:8000
-uv run pytest                    # deterministic test suite (no network)
-uv run python -m evals.run --workflow all   # compare all six patterns
-uv run jupyter lab modules/      # the labs
+uv sync --all-groups
 ```
+
+**2. Configure.** Copy the template, then edit `.env`: set `RA_MODEL_PROVIDER=openai` and your
+`OPENAI_API_KEY` for live mode (or `ollama` for a free local model). Leave it unchanged to start
+in scripted mode, with no key needed.
+
+```bash
+cp .env.example .env              # Windows PowerShell: Copy-Item .env.example .env
+```
+
+**3. Check it works.** `uv run` runs a command inside the project's environment. The first
+command lists the six workflow patterns (no model calls); the second runs one research request
+and prints the brief, followed by its metrics: model, model calls, tokens, cost.
+
+```bash
+uv run research-assistant workflows
+uv run research-assistant ask "Compare agent frameworks for production" --metrics
+```
+
+**4. Start the course.** Open the repo folder in **VS Code** (recommended; it offers the Python
+and Jupyter extensions) and open `modules/m00-setup/lab.ipynb`, selecting the `.venv` kernel. Or
+use **JupyterLab**:
+
+```bash
+uv run jupyter lab                # then open modules/m00-setup/lab.ipynb
+```
+
+**Also useful**
+
+| Command | What it does |
+|---|---|
+| `uv run research-assistant serve` | Runs the app as a web service with a browser UI at http://127.0.0.1:8000 |
+| `uv run pytest` | Runs the test suite and every module's autograder: deterministic, no network, no cost |
+| `uv run pytest modules/m00-setup -m module` | Checks one module's exercise (`-m module` selects the autograder checks) |
+| `uv run python -m evals.run --workflow all` | Runs the eval suite on all six patterns and writes a comparison report to `evals/reports/` |
 
 ## Live, replay and scripted
 

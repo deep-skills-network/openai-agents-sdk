@@ -22,25 +22,28 @@ def test_missing_sections() -> None:
     r = _report("Overview", " trade-offs ")
     assert attempt(
         ex.missing_sections, r, ["Trade-offs", "Recommendation", "Overview", "Risks"]
-    ) == [
-        "Recommendation",
-        "Risks",
-    ]
-    assert attempt(ex.missing_sections, r, []) == []
+    ) == ["Recommendation", "Risks"], (
+        "match headings case- and whitespace-insensitively; return missing ones in required order"
+    )
+    assert attempt(ex.missing_sections, r, []) == [], "nothing required, nothing missing"
 
 
 def test_kappa_reference_value() -> None:
     # 2x2 table: both pass 20, a-only 5, b-only 10, both fail 15 -> kappa = 0.4
     a = [True] * 20 + [True] * 5 + [False] * 10 + [False] * 15
     b = [True] * 20 + [False] * 5 + [True] * 10 + [False] * 15
-    assert attempt(ex.cohen_kappa, a, b) == pytest.approx(0.4, abs=1e-9)
+    assert attempt(ex.cohen_kappa, a, b) == pytest.approx(0.4, abs=1e-9), (
+        "kappa = (p_o - p_e) / (1 - p_e); here p_o = 0.7 and p_e = 0.5"
+    )
 
 
 def test_kappa_edges() -> None:
-    assert attempt(ex.cohen_kappa, [True, True], [True, True]) == 1.0
+    assert attempt(ex.cohen_kappa, [True, True], [True, True]) == 1.0, (
+        "when p_e == 1 (both raters constant and agreeing), return 1.0 instead of dividing by zero"
+    )
     assert attempt(
         ex.cohen_kappa, [True, False, True, False], [True, False, True, False]
-    ) == pytest.approx(1.0)
+    ) == pytest.approx(1.0), "perfect agreement is kappa 1.0"
     with pytest.raises(ValueError):
         attempt(ex.cohen_kappa, [True], [True, False])
     with pytest.raises(ValueError):
@@ -58,8 +61,10 @@ def test_kappa_edges() -> None:
 )
 def test_wilson(passes: int, n: int, low: float, high: float) -> None:
     lo, hi = attempt(ex.wilson_interval, passes, n)
-    assert lo == pytest.approx(low, abs=1e-3)
-    assert hi == pytest.approx(high, abs=1e-3)
+    assert (lo, hi) == (pytest.approx(low, abs=1e-3), pytest.approx(high, abs=1e-3)), (
+        f"{passes}/{n}: expected ({low}, {high}), got ({lo:.4f}, {hi:.4f}); use z = 1.96 "
+        "and clamp to [0, 1]"
+    )
 
 
 def test_wilson_invalid() -> None:

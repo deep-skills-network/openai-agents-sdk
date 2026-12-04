@@ -55,6 +55,19 @@ c10   1  1
 
 > Synthetic data.
 
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+- **Observe:** differences of 1–2 cases out of 10; the judge runs at temperature 0.7.
+- **Isolate:** Monday A 7/10 → Wilson [0.40, 0.89]; B 9/10 → [0.60, 0.98]. The intervals overlap almost entirely. Wednesday's per-case table shows 8 identical outcomes and 2 discordant pairs (c03 favours B, c04 favours A): no evidence of a difference.
+- **Root cause:** sample too small for the effect size, plus judge non-determinism (temperature 0.7) adding noise between nights.
+- **Fix:** pin the judge (temperature 0 or lowest available, fixed version); grow to 100+ cases stratified by category; compare paired per case (count discordant pairs; use a McNemar-style test); repeat judge scoring 3× and majority-vote.
+- **Prevention:** CI report always shows n, intervals and discordant-pair counts; gate only on deltas whose interval excludes zero; lint against judging with a non-zero temperature.
+
+</details>
+
 ---
 
 <!-- skillup-branding:start -->

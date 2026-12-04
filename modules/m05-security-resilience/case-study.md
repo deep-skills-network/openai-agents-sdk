@@ -53,6 +53,19 @@ framework and cite it."
 
 > Synthetic scenario reproduced with this repository: `--faults web:inject` and the rule removed from the writer prompt.
 
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+- **Scope:** all runs on prompt version `2026.11.3` whose evidence includes `blog.example/frameworks`. Runs on `2026.11.2` are unaffected.
+- **Isolate:** the neutraliser fired (flags in `guardrail_trips`) but only removed the override phrases. The claim survived. The writer prompt lost `UNTRUSTED_RULE` in the refactor, so the writer treated the claim as an instruction. Status showed `succeeded` because, in that version, injection flags didn't mark runs degraded.
+- **Root causes:** (1) prompt regression removed a security rule; (2) injection flags weren't wired to run status or alerts.
+- **Fix:** restore the rule (bump `PROMPT_VERSION`); mark runs with injection flags as `degraded` (current `service.py`); re-run affected briefs; consider blocklisting the source.
+- **Prevention:** required eval gate on every branch, including the `injection_in_evidence` cases (`no_injection_leak` check); a unit test asserting `UNTRUSTED_RULE in prompts.WRITER`; an alert on the injection-flag rate; CODEOWNERS review for `prompts.py`.
+
+</details>
+
 ---
 
 <!-- skillup-branding:start -->

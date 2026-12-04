@@ -237,3 +237,27 @@ def test_prompts_keep_security_rules() -> None:
         assert prompts.UNTRUSTED_RULE in getattr(prompts, name), name
     for name in ("RESEARCHER", "WRITER", "ASSISTANT"):
         assert prompts.CITATION_RULE in getattr(prompts, name), name
+
+
+def test_env_file_is_found_from_a_lab_folder(tmp_path) -> None:
+    """Labs run with their own folder as the working directory; the root .env must still load."""
+    from research_assistant.config import find_env_file
+
+    root = tmp_path / "repo"
+    lab = root / "modules" / "m01-first-agent"
+    lab.mkdir(parents=True)
+    (root / "pyproject.toml").write_text("[project]\nname='x'\n")
+    assert find_env_file(lab) is None  # no .env yet: defaults and environment only
+    (root / ".env").write_text("RA_MODEL_PROVIDER=ollama\n")
+    assert find_env_file(lab) == root / ".env"
+    assert find_env_file(root) == root / ".env"
+
+
+def test_env_file_search_stops_at_project_root(tmp_path) -> None:
+    from research_assistant.config import find_env_file
+
+    (tmp_path / ".env").write_text("RA_MODEL_PROVIDER=openai\n")  # another project's .env
+    root = tmp_path / "repo"
+    (root / "modules").mkdir(parents=True)
+    (root / "pyproject.toml").write_text("[project]\nname='x'\n")
+    assert find_env_file(root / "modules") is None

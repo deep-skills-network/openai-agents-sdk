@@ -316,6 +316,20 @@ def _judge(p: dict[str, Any]) -> str:
     )
 
 
+BILLING_HINTS = ("invoice", "refund", "charge", "bill", "payment", "subscription")
+
+
+def _triage_call(text: str, tools: set[str], n: int) -> Any:
+    """Hand off by keyword: billing words go to a billing desk, anything else to the other."""
+    transfers = sorted(t for t in tools if t.startswith("transfer_to_"))
+    if not transfers:
+        return _msg(f"(scripted triage) No desk available for: {text[:80]}")
+    billing = [t for t in transfers if "billing" in t]
+    other = [t for t in transfers if "billing" not in t] or transfers
+    wants_billing = any(h in text.lower() for h in BILLING_HINTS)
+    return _call((billing or other)[0] if wants_billing else other[0], {}, n)
+
+
 # ------------------------------------------------------------------- model
 
 
@@ -342,6 +356,7 @@ class ScriptedModel(Model):
         self._n += 1
         text, outputs = parse_input(input)
         tool_names = {t.name for t in tools if hasattr(t, "name")}
+        tool_names |= {h.tool_name for h in handoffs or [] if hasattr(h, "tool_name")}
         out = self._respond(system_instructions or "", text, outputs, tool_names)
         produced = sum(len(json.dumps(o.model_dump())) for o in out)
         consumed = len(system_instructions or "") + len(json.dumps(input, default=str))
@@ -416,6 +431,10 @@ class ScriptedModel(Model):
                 return [_call("write_report", {"query": query}, self._n)]
             report = next(out for name, out in outputs if name == "write_report")
             return [_msg(report)]
+        if role == "triage":  # control passes to the chosen desk, so triage answers once
+            return [_triage_call(text, tools, self._n)]
+        if role == "specialist":
+            return [_msg(f"(scripted specialist) Taking it from here: {text[:120]}")]
         return [_msg(f"(scripted:{role}) {query}")]
 
     async def stream_response(self, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
