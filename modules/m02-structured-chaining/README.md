@@ -23,13 +23,54 @@ M01 complete. Live mode configured in `.env`.
 
 ## How to run this lab
 
-This course is designed to be run against a real model. Set `RA_MODEL_PROVIDER=openai` (or `ollama`) as described in [docs/testing-modes.md](../../docs/testing-modes.md). Every lab also runs in **scripted mode** (a deterministic test double, no key needed), which shows the mechanics but is not evidence of model behaviour.
+Open `lab.ipynb` in VS Code (select the `.venv` kernel) or JupyterLab (`uv run jupyter lab`); [docs/getting-started.md](../../docs/getting-started.md#5-open-a-lab-in-vs-code-or-jupyterlab) has the steps. The course is designed to be run against a real model: set `RA_MODEL_PROVIDER=openai` (or `ollama`) in the `.env` at the repo root. Every lab also runs in **scripted mode** (a deterministic test double, no key needed), which shows the mechanics but is not evidence of model behaviour. The lab's first cell prints which `.env` it loaded and which mode you're in.
 
 | Lab section | Best mode | Why |
 |---|---|---|
 | 1–3 Planner, researchers, writer | **live** | Structured output compliance is model behaviour |
 | 4 Budgets: prompt vs code | either | Scripted always over-plans (deterministic demo); live models often comply, and the code check still matters |
 | 5–6 Context engineering, full chain | **live** | Token counts are real only live |
+
+## Commands for this module
+
+Run these from the repo root, in a terminal (VS Code: *Terminal → New Terminal*). `uv run` runs each command inside the project's environment; [docs/getting-started.md](../../docs/getting-started.md) explains the setup.
+
+**Run the chain and watch the budget.** Runs the `chain` workflow (plan → research each task →
+write) with metrics.
+
+```bash
+uv run research-assistant ask "Compare agent frameworks for production" --workflow chain --metrics
+```
+
+**You should see** a `!` warning such as `Planner proposed 7 searches; budget allows 5.
+Truncating.` That's the budget enforced in code (lab section 4). Then one progress line per
+search, the brief, and metrics with `"searches": 5`. A live model may propose fewer searches
+and trigger no warning: the code check is there for when it doesn't.
+
+**Change the budget for one run.** Any setting can be overridden for a single command with an
+environment variable. This one cuts the search budget to 3:
+
+```bash
+RA_MAX_SEARCHES=3 uv run research-assistant ask "Compare agent frameworks for production" --metrics
+```
+
+On Windows PowerShell, set a variable for the session first, then run the command without the prefix: `$env:RA_MAX_SEARCHES="3"`, then `uv run …`; remove it afterwards with `Remove-Item Env:RA_MAX_SEARCHES`.
+
+**You should see** `budget allows 3` in the warning, `"searches": 3` and fewer `"requests"` in the
+metrics. Try it with 10 too (stretch goal): more searches mean more evidence, and a bigger writer
+input that costs more.
+
+**Check your exercise.** Runs this module's autograder: `-m module` selects the checks, and `-k` narrows them to the ones whose names contain a word. In VS Code you can run the same checks from the **Testing** panel.
+
+```bash
+uv run pytest modules/m02-structured-chaining -m module
+uv run pytest modules/m02-structured-chaining -m module -k "recommendation"
+uv run pytest modules/m02-structured-chaining -m module -k "enforce_plan"
+```
+
+The `-k` lines check one part at a time: `recommendation` for `Recommendation` (task 4); `enforce_plan` for `enforce_plan` (task 5).
+
+**You should see** `skipped` for parts you haven't started, `passed` for parts that meet every rule, and for a failure a message naming the rule you missed.
 
 ## Starter state
 

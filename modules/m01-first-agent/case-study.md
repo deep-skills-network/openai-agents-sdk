@@ -56,6 +56,20 @@ Compare your answers with the current code: `tools/function_tools.py::run_search
 
 > Synthetic scenario based on this repository's real failure paths.
 
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+- **Scope:** GitHub content missing from all briefs since week 1; web content fine.
+- **First divergence:** the `search_github` tool output (`SEARCH_FAILED ... HTTP 403`). The model obeyed "do not invent results" but then wrote a misleading negative claim ("no implementations exist") instead of stating a limitation.
+- **Root cause:** unauthenticated GitHub search hit its rate limit (10/min search resource) after traffic grew. v0.3 status logic only checked "report returned?", so partial failure was invisible; cost went *down* because fewer tokens were processed (a classic silent-failure tell).
+- **Fix:** (1) set `GITHUB_TOKEN` and back off on 403/429 rate-limit responses; (2) count failed sources and mark runs `degraded` (`ctx.failed_sources`, status mapping in `service.py`); (3) writer prompt must state source failures as limitations, never as negative findings.
+- **Prevention:** eval case with `faults=github:429` expecting `degraded` and a limitation mentioning the missing source; alert on degraded-rate and per-source failure rate; dashboard of evidence count by source.
+- **Common wrong paths:** blaming the model; raising temperature; adding retries without honouring rate-limit headers.
+
+</details>
+
 ---
 
 <!-- skillup-branding:start -->

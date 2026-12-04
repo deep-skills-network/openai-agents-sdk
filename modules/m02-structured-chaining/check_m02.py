@@ -18,7 +18,9 @@ GOOD = dict(
 
 
 def test_recommendation_valid() -> None:
-    assert attempt(ex.Recommendation, **GOOD).chosen == "pgvector"
+    assert attempt(ex.Recommendation, **GOOD).chosen == "pgvector", (
+        "a valid recommendation must parse"
+    )
 
 
 @pytest.mark.parametrize(
@@ -28,6 +30,12 @@ def test_recommendation_valid() -> None:
         {"options": ["pgvector"], "chosen": "pgvector"},
         {"confidence": "certain"},
         {"rationale": "because"},
+    ],
+    ids=[
+        "chosen-not-in-options",
+        "fewer-than-two-options",
+        "unknown-confidence",
+        "short-rationale",
     ],
 )
 def test_recommendation_rejects(override: dict) -> None:
@@ -51,12 +59,21 @@ def test_enforce_plan_policy_dedupe_order_cap() -> None:
     out = attempt(
         ex.enforce_plan, tasks, allowed_sources={SourceKind.WEB, SourceKind.GITHUB}, max_tasks=3
     )
-    assert [t.query for t in out] == ["Agent frameworks", "agent sdk python", "agent limitations"]
+    assert [t.query for t in out] == [
+        "Agent frameworks",
+        "agent sdk python",
+        "agent limitations",
+    ], (
+        f"drop disallowed sources, then duplicates (case/whitespace-insensitive), keep order, "
+        f"then cap; got {[t.query for t in out]}"
+    )
 
 
 def test_enforce_plan_zero_and_empty() -> None:
     assert (
         attempt(ex.enforce_plan, [T("web", "x y")], allowed_sources={SourceKind.WEB}, max_tasks=0)
         == []
+    ), "a zero budget allows no tasks"
+    assert attempt(ex.enforce_plan, [], allowed_sources={SourceKind.WEB}, max_tasks=5) == [], (
+        "an empty plan stays empty"
     )
-    assert attempt(ex.enforce_plan, [], allowed_sources={SourceKind.WEB}, max_tasks=5) == []

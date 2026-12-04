@@ -58,6 +58,20 @@ papers:…survey   papers:…evaluation study   papers:…benchmarks   papers:�
 
 > Synthetic scenario. FS-COST-05 is a proposed addition to the failure library.
 
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+- **Scope:** all runs from W46 (the papers source was enabled on 12 Nov).
+- **Isolate:** `avg_searches` jumped from 5.0 to about 9 first; model calls and input tokens followed (one researcher call per search, plus a larger writer input). Latency rose because the chain is sequential.
+- **Root cause:** `max_tasks` was only stated in the prompt. With three sources, the planner produced 3+2+4 tasks; the code returned them all.
+- **Fix:** truncate in code (`RunBudget.allowed_searches`) and warn when trimming; consider a per-source cap; switch to parallel research for latency (M03).
+- **Confirm:** eval suite pass rate unchanged, `searches <= max_searches` check (the `budget` evaluator), cost per run back near the W45 level.
+- **Prevention:** unit test that an over-planning planner is truncated (`test_planner_overplanning_is_capped_by_budget`); eval `budget` check; alert on `avg_searches` or cost per run above baseline + 20%.
+
+</details>
+
 ---
 
 <!-- skillup-branding:start -->

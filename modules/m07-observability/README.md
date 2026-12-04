@@ -19,12 +19,12 @@ traffic, all keyed by the same run id.
 
 ## Prerequisites and setup
 
-M06 complete. Optional: `uv sync --extra otel` and any OTLP backend (for example Jaeger:
-`docker run -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one`, then `RA_OTEL_ENDPOINT=http://localhost:4318/v1/traces`).
+M06 complete. Optional: Docker, to export traces to Jaeger (see
+[Commands for this module](#commands-for-this-module)).
 
 ## How to run this lab
 
-This course is designed to be run against a real model. Set `RA_MODEL_PROVIDER=openai` (or `ollama`) as described in [docs/testing-modes.md](../../docs/testing-modes.md). Every lab also runs in **scripted mode** (a deterministic test double, no key needed), which shows the mechanics but is not evidence of model behaviour.
+Open `lab.ipynb` in VS Code (select the `.venv` kernel) or JupyterLab (`uv run jupyter lab`); [docs/getting-started.md](../../docs/getting-started.md#5-open-a-lab-in-vs-code-or-jupyterlab) has the steps. The course is designed to be run against a real model: set `RA_MODEL_PROVIDER=openai` (or `ollama`) in the `.env` at the repo root. Every lab also runs in **scripted mode** (a deterministic test double, no key needed), which shows the mechanics but is not evidence of model behaviour. The lab's first cell prints which `.env` it loaded and which mode you're in.
 
 | Lab section | Best mode | Why |
 |---|---|---|
@@ -33,6 +33,50 @@ This course is designed to be run against a real model. Set `RA_MODEL_PROVIDER=o
 | 3 SLIs from a batch | either | Search faults work in both; live costs about ₹8 |
 | 4 Cost model | **live** | Scripted token counts are a proxy |
 | 5 Incident drill | either | Same faults, real or scripted model |
+
+## Commands for this module
+
+Run these from the repo root, in a terminal (VS Code: *Terminal → New Terminal*). `uv run` runs each command inside the project's environment; [docs/getting-started.md](../../docs/getting-started.md) explains the setup.
+
+**See the structured log for one run.** With JSON logs on, every run ends with one `run.finished`
+log line: the run's id, workflow, status, model calls, tokens, cost and duration, ready for a log
+store to index.
+
+```bash
+RA_LOG_JSON=true RA_LOG_LEVEL=INFO uv run research-assistant ask "Compare agent frameworks"
+```
+
+On Windows PowerShell, set both variables first (`$env:RA_LOG_JSON="true"`,
+`$env:RA_LOG_LEVEL="INFO"`), run the command, then remove them with `Remove-Item`.
+
+**You should see** among the output a single-line JSON object containing `"event": "run.finished"`
+and the same `run_id` the progress lines printed. That id joins this log line to the run's trace
+and its stored record (lab section 1).
+
+**Optional: export traces to Jaeger.** Install the OpenTelemetry extra, start Jaeger (needs
+Docker; this is the current Jaeger v2 image, checked 2026-12-04), and point the app at it.
+Keep `--all-groups`: a plain `uv sync --extra otel` would remove the notebook and test tools.
+
+```bash
+uv sync --all-groups --extra otel
+docker run --rm -p 16686:16686 -p 4318:4318 cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+```
+
+Then set `RA_OTEL_ENDPOINT=http://localhost:4318/v1/traces` in `.env`, run any `ask` command, and
+open http://localhost:16686. **You should see** a trace for each run, with nested spans for the
+workflow, each agent, each model call and each tool call.
+
+**Check your exercise.** Runs this module's autograder: `-m module` selects the checks, and `-k` narrows them to the ones whose names contain a word. In VS Code you can run the same checks from the **Testing** panel.
+
+```bash
+uv run pytest modules/m07-observability -m module
+uv run pytest modules/m07-observability -m module -k "slis or p95 or empty"
+uv run pytest modules/m07-observability -m module -k "regression"
+```
+
+The `-k` lines check one part at a time: `slis or p95 or empty` for `compute_slis`; `regression` for `detect_regression`.
+
+**You should see** `skipped` for parts you haven't started, `passed` for parts that meet every rule, and for a failure a message naming the rule you missed.
 
 ## Starter state
 

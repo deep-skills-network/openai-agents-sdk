@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +17,27 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Vercel Hobby max function duration is 300 s (verified 2026-12-03). Keep a margin
 # for start-up, persistence and streaming the final result.
 VERCEL_SAFE_TIMEOUT_S = 270.0
+
+
+def find_env_file(start: Path | None = None) -> Path | None:
+    """The nearest `.env`, searching from `start` (default: the working directory) upwards.
+
+    A notebook's working directory is its own folder (`modules/m01-first-agent/`), in
+    VS Code and JupyterLab alike, so a plain relative `.env` would silently miss the one at
+    the repo root and every lab would fall back to scripted mode. The search stops at the
+    project root (the first folder with a `pyproject.toml`), so a `.env` belonging to some
+    other project higher up is never picked up.
+    """
+    here = (start or Path.cwd()).resolve()
+    for folder in (here, *here.parents):
+        if (folder / ".env").is_file():
+            return folder / ".env"
+        if (folder / "pyproject.toml").is_file():
+            return None
+    return None
+
+
+ENV_FILE = find_env_file()
 
 
 class ModelProvider(StrEnum):
@@ -36,7 +58,7 @@ class SearchBackend(StrEnum):
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="RA_",
-        env_file=".env",
+        env_file=ENV_FILE,  # None: environment variables and defaults only
         env_file_encoding="utf-8",
         extra="ignore",
         populate_by_name=True,

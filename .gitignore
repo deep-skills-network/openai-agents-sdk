@@ -25,7 +25,9 @@ evals/reports/*
 modules/**/outbox/
 
 # Editors / OS
-.vscode/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
 .idea/
 .DS_Store
 Thumbs.db

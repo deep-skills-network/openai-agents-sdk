@@ -51,6 +51,20 @@ Failed: dev-001, dev-003, dev-006, dev-008, dev-018, dev-019  sections: missing 
 
 > Synthetic scenario. The scripted-mode eval in this repo reproduces the failure pattern.
 
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+- **Scope:** all comparative briefs since Fri 18:42 (deploy `a91c0e2`).
+- **Detection gap:** `[skip ci]` plus a direct push to `main` bypassed the eval gate that would have failed at 70%. No SLI covered "recommendation present" in production.
+- **Isolate:** the diff removes the Recommendation requirement. `PROMPT_VERSION` wasn't bumped, so run records from good and bad prompts look identical.
+- **Immediate:** roll back (promote Thursday's deployment), tell users the issue is fixed, then investigate.
+- **Fixes:** branch protection with required status checks (CI cannot be skipped for `main`); CODEOWNERS on `prompts.py`; a unit test that `PROMPT_VERSION` changes whenever `prompts.py` changes (compare against the last released hash); a live SLI sampling "required sections present" for comparative queries. Product decision: if "less pushy" is desired, change the requirement explicitly and update the eval cases and the client's expectations.
+- **Postmortem must say:** what users saw; detection came from users (bad); root cause = ungated behaviour change; silent because no production quality SLI and no version bump; preventions above with owners and dates.
+
+</details>
+
 ---
 
 <!-- skillup-branding:start -->

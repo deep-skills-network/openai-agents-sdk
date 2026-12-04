@@ -1,5 +1,7 @@
 # pyright: reportMissingImports=false
-"""Optional OpenTelemetry export for Agents SDK spans (install with `--extra otel`).
+"""Optional OpenTelemetry export for Agents SDK spans.
+
+Install with `uv sync --all-groups --extra otel`.
 
 Maps SDK spans to OTel spans with GenAI-flavoured attributes. Kept minimal on
 purpose: it shows the mechanism (a TracingProcessor bridging to an open

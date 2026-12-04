@@ -52,6 +52,19 @@ agent     Writer               35.8    39.2
 
 > Synthetic timings, shaped like this repository's `chain` workflow with slow sources.
 
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+- **Observe:** searches went from 4 to 7; no span is individually slow (each researcher takes about 4.5–5.6 s, as before).
+- **Isolate:** the waterfall is a staircase: each researcher starts only when the previous one ends. Total ≈ planner + Σ researchers + writer.
+- **Root cause:** the `chain` pattern executes independent research tasks sequentially; adding tasks adds latency linearly.
+- **Fix:** switch the research stage to bounded parallel fan-out (`parallel`/`evaluator` workflows). Estimate: planner 1.9 s + ⌈7/4⌉ = 2 waves × about 5 s + writer 3.4 s ≈ 15 s.
+- **Prevention:** a latency budget test in scripted mode with simulated per-search delay (assert research stage time < n_waves × delay + slack); per-span latency SLO; alert on p95 per workflow and on searches per run.
+
+</details>
+
 ---
 
 <!-- skillup-branding:start -->

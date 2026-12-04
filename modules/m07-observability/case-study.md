@@ -47,6 +47,19 @@ Pricing (gpt-6-luna, per 1M tokens, checked 2026-12-03): input $0.10, cached inp
 
 > Synthetic numbers; the prompt-caching mechanism (an identical prefix is required for cache hits) is real.
 
+## Reveal
+
+<details>
+<summary>Answer the questions above first, then open the reveal</summary>
+
+- **Observe:** from 24 Nov, cached input tokens fall from about 34k to 0 per run; calls, input and output tokens are unchanged.
+- **Isolate:** before: (52,100 − 33,900) × $0.10/M + 33,900 × $0.01/M + 6,900 × $0.50/M ≈ $0.00561. After: 52,300 × $0.10/M + 6,920 × $0.50/M ≈ $0.00869. That is +55% from cache loss alone, with no other change.
+- **Root cause:** prompt caching reuses an **identical prefix**. A timestamp at the *start* of the writer instructions makes every prefix unique, so the cache never hits.
+- **Fix:** keep static instructions first and identical; put dynamic content (date, user query, evidence) at the end of the input. A date at day granularity is fine if it's at the end.
+- **Prevention:** track the `cached_input_tokens / input_tokens` ratio per agent and alert on a drop; include cached tokens in `run.finished` (this repo's `RunBudget` already records them); review rule: "no dynamic values in instructions prefixes"; cost-per-run regression check in the release gate (your `detect_regression`).
+
+</details>
+
 ---
 
 <!-- skillup-branding:start -->

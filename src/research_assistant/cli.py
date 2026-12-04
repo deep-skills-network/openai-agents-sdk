@@ -28,6 +28,8 @@ async def _ask(query: str, workflow: str, faults: str | None, show_metrics: bool
             print(outcome.markdown)
             if show_metrics:
                 print(outcome.metrics.model_dump_json(indent=2), file=sys.stderr)
+            detail = f": {outcome.message}" if outcome.message else ""
+            print(f"= status: {outcome.status}{detail}", file=sys.stderr)
             return 0 if outcome.status in ("succeeded", "degraded") else 1
     return 1
 

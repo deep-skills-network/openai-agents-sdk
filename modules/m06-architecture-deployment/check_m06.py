@@ -18,21 +18,23 @@ class Clock:
 def test_bucket_burst_then_refill() -> None:
     clock = Clock()
     bucket = attempt(ex.TokenBucket, capacity=3, refill_per_s=1.0, clock=clock)
-    assert [bucket.allow() for _ in range(4)] == [True, True, True, False]
+    assert [bucket.allow() for _ in range(4)] == [True, True, True, False], (
+        "a full bucket allows `capacity` requests in a burst, then refuses"
+    )
     clock.t += 0.5
-    assert bucket.allow() is False  # only half a token
+    assert bucket.allow() is False, "after 0.5 s at 1 token/s there is only half a token"
     clock.t += 0.5
-    assert bucket.allow() is True
+    assert bucket.allow() is True, "after 1 s one whole token has refilled"
 
 
 def test_bucket_caps_and_costs() -> None:
     clock = Clock()
     bucket = attempt(ex.TokenBucket, capacity=2, refill_per_s=10.0, clock=clock)
     clock.t += 100  # long idle must not exceed capacity
-    assert bucket.allow(cost=2) is True
-    assert bucket.allow(cost=0.5) is False
+    assert bucket.allow(cost=2) is True, "a long idle refills up to capacity (2), never beyond"
+    assert bucket.allow(cost=0.5) is False, "the bucket is empty after spending 2"
     clock.t += 0.05
-    assert bucket.allow(cost=0.5) is True
+    assert bucket.allow(cost=0.5) is True, "0.05 s at 10 tokens/s refills 0.5 tokens"
 
 
 HAPPY = [
@@ -56,7 +58,8 @@ HAPPY = [
     ],
 )
 def test_valid_transitions(state: str, event: str, expected: str) -> None:
-    assert attempt(ex.next_state, state, event) == expected
+    got = attempt(ex.next_state, state, event)
+    assert got == expected, f"{state} --{event}--> expected {expected!r}, got {got!r}"
 
 
 @pytest.mark.parametrize(

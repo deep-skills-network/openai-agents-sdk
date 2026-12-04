@@ -5,6 +5,8 @@
   from that directory is used instead, so CI can validate the checks themselves.
 - `attempt(...)` / `attempt_async(...)` turn an unimplemented exercise into a skip,
   so a fresh clone is green and you see "skipped" until you try.
+- `scripted_settings()` gives SDK exercises a deterministic, keyless environment: the
+  scripted test double plus fixture search, whatever your `.env` says.
 """
 
 from __future__ import annotations
@@ -48,3 +50,16 @@ async def attempt_async(fn: Callable[..., Awaitable[Any]], *args: Any, **kwargs:
         return await fn(*args, **kwargs)
     except NotImplementedError:
         pytest.skip("exercise not attempted yet")
+
+
+def scripted_settings(**overrides: Any) -> Any:
+    """Settings for grading SDK exercises: scripted model, fixture search, no `.env`."""
+    from research_assistant.config import ModelProvider, SearchBackend, Settings
+
+    return Settings(
+        model_provider=ModelProvider.SCRIPTED,
+        search_backend=SearchBackend.FIXTURE,
+        tracing_enabled=False,
+        _env_file=None,  # type: ignore[call-arg]
+        **overrides,
+    )

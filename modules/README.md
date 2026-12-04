@@ -5,9 +5,9 @@ Work through the modules in order. Each one builds on the same application in `s
 | Module | Lab IDs | Time | Live API cost (≈) |
 |---|---|---|---|
 | [M00 Setup and primer](m00-setup/) | L00.1 | 1.5–2 h | ₹1 |
-| [M01 First agent](m01-first-agent/) | L01.1 | 2–3 h | ₹3 |
+| [M01 First agent](m01-first-agent/) | L01.1 | 3–4 h | ₹3 |
 | [M02 Structured outputs and chaining](m02-structured-chaining/) | L02.1 | 2–3 h | ₹3 |
-| [M03 Workflow patterns](m03-workflow-patterns/) | L03.1 | 3 h | ₹8 |
+| [M03 Workflow patterns](m03-workflow-patterns/) | L03.1 | 4–5 h | ₹8 |
 | [M04 Evaluation engineering](m04-evaluation/) | L04.1 | 3–4 h | ₹15 |
 | [M05 Security and resilience](m05-security-resilience/) | L05.1 | 3 h | ₹3 |
 | [M06 Architecture and deployment](m06-architecture-deployment/) | L06.1 | 3 h | ₹2 (Vercel Hobby is free) |
@@ -24,6 +24,26 @@ Every lab also runs in **scripted mode**, a deterministic test double that needs
 to explore before you configure keys, and for fault-injection exercises. Its outputs show the
 mechanics, never model quality. See [docs/testing-modes.md](../docs/testing-modes.md).
 
+## Before you start
+
+Set up once with [docs/getting-started.md](../docs/getting-started.md): install uv, run
+`uv sync --all-groups`, create `.env`, and check that `uv run research-assistant workflows` works.
+
+## How you work through a module
+
+1. **Read the module README:** why it matters, objectives, and the tasks with "done when".
+2. **Open `lab.ipynb`**, in either editor:
+   - **VS Code:** open the repo folder (not a single file), open the lab, then **Select Kernel →
+     Python Environments → `.venv`**. Accept the recommended extensions the first time.
+   - **JupyterLab:** run `uv run jupyter lab` from the repo root, then open the lab from the file browser.
+
+   Run the first cell and check the mode it reports (LIVE or SCRIPTED) before going on.
+3. **Implement the exercise** in `exercise_mXX.py`, next to the lab.
+4. **Check it:** `uv run pytest modules/<module> -m module` (for example `modules/m01-first-agent`).
+   `-m module` selects the autograder checks; add `-k <word>` to run a subset. In VS Code, use the
+   **Testing** panel instead. `skipped` means not attempted yet; a failure names the rule you missed.
+5. **Do the quiz and the case study**, answering before you open the collapsed answers.
+
 ## Each module contains
 
 | File | What it is |
@@ -35,7 +55,9 @@ mechanics, never model quality. See [docs/testing-modes.md](../docs/testing-mode
 | `quiz.md` | Scenario questions with misconception-based options |
 | `case-study.md` | A silent production failure to diagnose from telemetry (OHIFP method) |
 
-Answer keys, exercise solutions and case-study reveals are provided to enrolled learners.
+Quiz answers (with why each wrong option is tempting) and case-study reveals are at the end of
+each file, collapsed: commit to your answer before you open them. Exercise solutions are not
+published; the autograder is your feedback, and every check says which rule you missed.
 
 ## The debugging method used in every case study (OHIFP)
 
