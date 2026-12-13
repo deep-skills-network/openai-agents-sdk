@@ -1,0 +1,69 @@
+# Role-based access control (ADR-0007). Reviewed like code: CODEOWNERS covers /policy/.
+#
+# Rules the loader enforces (src/research_assistant/policy.py):
+# - Deny by default. A role, permission or tool that is not listed here is refused.
+# - A role gets its own permissions plus everything from the role it inherits.
+# - A role's access level must be at least the level of the role it inherits.
+# - Identity (who you are) comes from a verified Clerk token. What you may do comes only
+#   from this file. A token or a prompt cannot add a permission or raise an access level.
+version: 1
+
+# Lowest first. Step 4 filters the knowledge base by these levels.
+access_levels: [public, internal, confidential]
+
+# Every permission the code may check. A typo anywhere else in this file fails at load.
+permissions:
+  kb:search: Search the knowledge base (step 4)
+  chats:read:own: Read your own saved runs and chats
+  research:run: Start a research run (offline scripted runs only without model:live)
+  chats:write:own: Save chats (step 4)
+  model:live: Run with a live, paid model
+  source:web: Let agents search the general web
+  read_page: Let agents open and read a web page
+  report:approve: Approve deliver_report (the human-in-the-loop step)
+  kb:ingest: Add documents to the knowledge base (step 4)
+  runs:read:all: Read every user's runs (step 4)
+  audit:read: Read the audit log (step 4)
+  evals:run: Start evaluation runs from the API (later step)
+
+roles:
+  viewer:
+    access_level: public
+    permissions: [kb:search, chats:read:own]
+  learner:
+    inherits: viewer
+    access_level: public
+    permissions: [research:run, chats:write:own]
+  analyst:
+    inherits: learner
+    access_level: internal
+    permissions: [model:live, source:web, read_page]
+  approver:
+    inherits: analyst
+    access_level: internal
+    permissions: [report:approve]
+  admin:
+    inherits: approver
+    access_level: confidential
+    permissions: [kb:ingest, runs:read:all, audit:read, evals:run]
+
+# Every tool an agent can call, and the permission it needs. A tool missing here is
+# removed from the agent (agent build) and refused if called (tool call).
+tools:
+  search_github: research:run
+  search_papers: research:run
+  search_web: source:web
+  read_page: read_page
+  research_github: research:run
+  research_papers: research:run
+  research_web: source:web
+  write_report: research:run
+  deliver_report: report:approve
+
+# Every protected API route and the permission it needs. tests/test_rbac.py calls each
+# route with a token for each role, so this table and api.py cannot drift apart.
+# null means "any signed-in user".
+routes:
+  GET /api/me: null
+  POST /api/research: research:run
+  GET /api/runs/{run_id}: chats:read:own

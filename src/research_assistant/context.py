@@ -19,6 +19,7 @@ from agents.run_config import ToolExecutionConfig
 from research_assistant.budget import RunBudget
 from research_assistant.config import Settings
 from research_assistant.llm.providers import ModelFactory
+from research_assistant.policy import AccessDeniedError, Principal, get_policy, local_principal
 from research_assistant.schemas import ProgressEvent, SourceKind, SourceStats
 from research_assistant.tools.evidence import EvidenceStore
 from research_assistant.tools.sources import SearchProvider
@@ -39,6 +40,35 @@ class ResearchContext:
     source_stats: dict[str, SourceStats] = field(default_factory=dict)
     guardrail_trips: list[str] = field(default_factory=list)
     user_id: str = "anonymous"  # trusted identity, set by the API layer, never by the model
+    # What this caller may do (policy/rbac.yaml). Set by the API from a verified token;
+    # the CLI, notebooks and evals run as the local operator.
+    principal: Principal = field(default_factory=local_principal)
+    access_denials: list[str] = field(default_factory=list)
+
+    # ------------------------------------------------------------ access
+    def may_use_tool(self, tool: str) -> bool:
+        return get_policy(self.settings.rbac_policy).may_use_tool(self.principal, tool)
+
+    def denied(self, tool: str) -> str:
+        """Record a refused tool and return the text the model sees instead of a result."""
+        self.access_denials.append(f"{self.principal.role}: {tool}")
+        return (
+            f"PERMISSION_DENIED: the signed-in user's role ({self.principal.role}) "
+            f"may not use {tool}. Continue without it; do not retry."
+        )
+
+    def authorize_agent(self, agent: Agent[Any]) -> Agent[Any]:
+        """Agent-build check: hand the agent only the tools this role may use."""
+        allowed = [t for t in agent.tools if self.may_use_tool(getattr(t, "name", ""))]
+        if len(allowed) == len(agent.tools):
+            return agent
+        removed = sorted(getattr(t, "name", "?") for t in agent.tools if t not in allowed)
+        self.access_denials += [f"{self.principal.role}: {name} (removed)" for name in removed]
+        if not allowed:
+            raise AccessDeniedError(
+                f"role {self.principal.role} may not use any tool of {agent.name}"
+            )
+        return agent.clone(tools=allowed)
 
     # ------------------------------------------------------------ progress
     def emit(self, message: str, kind: str = "status") -> None:
@@ -65,6 +95,7 @@ class ResearchContext:
         consistent tracing settings. Workflows never call `Runner.run` directly.
         """
         self.budget.check()
+        agent = self.authorize_agent(agent)
         result = await Runner.run(
             agent,
             input,

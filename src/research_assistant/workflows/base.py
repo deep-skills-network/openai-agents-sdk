@@ -52,6 +52,15 @@ async def plan(
     ctx: ResearchContext, query: str, sources: list[SourceKind] | None = None
 ) -> list[SearchTask]:
     sources = sources or list(SourceKind)
+    # Agent-build check: never plan a search on a source this role may not use.
+    allowed_sources = [s for s in sources if ctx.may_use_tool(f"search_{s.value}")]
+    if len(allowed_sources) < len(sources):
+        skipped = sorted(s.value for s in sources if s not in allowed_sources)
+        ctx.access_denials += [f"{ctx.principal.role}: search_{s} (not planned)" for s in skipped]
+        ctx.warn(f"Your role ({ctx.principal.role}) cannot search: {', '.join(skipped)}.")
+    if not allowed_sources:
+        raise NoEvidenceError(f"Role {ctx.principal.role} may not search any requested source.")
+    sources = allowed_sources
     request = {
         "query": query,
         "sources": [s.value for s in sources],

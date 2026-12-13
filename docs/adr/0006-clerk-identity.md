@@ -21,14 +21,23 @@ Facts checked on 2026-12-13 ([Clerk pricing](https://clerk.com/pricing),
 ## Decision
 
 - The UI moves to **Next.js** with `@clerk/nextjs` for sign-in.
-- FastAPI verifies every request with `clerk-backend-api` `authenticate_request()`: RS256
-  signature, expiry, and `authorized_parties` set to our UI origins. The PEM public key is
-  configured so verification makes no network call.
-- Clerk carries only identity: user id, organization, role name and access level (public
-  metadata added to the session token). All authorization decisions happen in the backend
-  (see ADR-0007).
-- Requests without a valid token get 401; the shared access token stays only for local
-  development and is refused when `RA_ENV=production`.
+- FastAPI verifies every request itself with PyJWT (`src/research_assistant/auth.py`), making
+  the same checks as Clerk's `authenticate_request()`: RS256 signature only (so `alg: none`
+  and HS256 key-confusion tokens fail), `exp`, `nbf`, `iat` and `sub` required, `azp` in our
+  UI origins (`RA_CLERK_AUTHORIZED_PARTIES`), and `iss` when `RA_CLERK_ISSUER` is set. The
+  PEM public key (`RA_CLERK_JWT_KEY`) is configured, so verification makes no network call.
+  We chose PyJWT over `clerk-backend-api` because it was already in the lock file (through
+  `mcp`), it keeps every check visible in one short file for teaching, and it lets tests sign
+  tokens with locally generated keys.
+- Clerk carries only identity: user id, organization and a role name (a custom session-token
+  claim, `role` by default, filled from the user's public metadata). The access level and
+  permissions come from `policy/rbac.yaml` alone; any such claim in the token is ignored. All
+  authorization decisions happen in the backend (see ADR-0007).
+- Requests without a valid token get 401 with `WWW-Authenticate: Bearer`; a valid token with
+  a missing or unknown role gets 403. The shared access token stays only for local
+  development (with the role `RA_DEV_ROLE`). Start-up fails when `RA_ENVIRONMENT=production`
+  has no Clerk key or still sets `RA_ACCESS_TOKEN`, and when a Clerk key has no authorized
+  parties.
 
 ## Consequences
 
@@ -47,8 +56,13 @@ Free at course scale. Production would add Clerk Pro (about $25 a month) for MFA
 
 ## Verification
 
-Tests for an expired token, a wrong `azp`, a tampered signature, a deleted user and a missing
-role claim, each returning 401 or 403.
+`tests/test_auth_rbac.py` signs tokens with a key pair generated in the test, then checks an
+expired token, a token not valid yet, a wrong or missing `azp`, a missing `sub` or `exp`, a
+token signed by another key, a role edited after signing, `alg: none`, HS256 signed with the
+public key, an oversized token and a wrong issuer (all 401), and a missing or unknown role
+(403). A deleted user is not checked: networkless verification cannot see it, so access ends
+when the session token expires (Clerk's default lifetime is 60 seconds). The runbook covers
+revoking a session in the Clerk dashboard.
 
 ---
 

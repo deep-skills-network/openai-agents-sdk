@@ -149,12 +149,15 @@ not include this model. Check current pricing before you run anything.
 - Typed contracts between every stage (Pydantic); prompts versioned like code
 - Budgets, deadlines and retries enforced in code, not prompts
 - Untrusted-content handling, SSRF protection, human approval with idempotent side effects
+- [Sign-in and roles](docs/auth-rbac.md): session tokens verified locally, five roles in a
+  reviewed `policy/rbac.yaml`, checked at the API, agent build and tool call
 - Eval gate in CI on dev and held-out datasets, plus a [red-team gate](docs/red-team.md);
   manual bounded **live** eval workflow
 - Structured logs with run ids, local span timing, optional OpenTelemetry export
 - Multi-stage non-root Docker image; Vercel deployment with documented limits
 - [Architecture](docs/architecture.md), [ADRs](docs/adr/), [threat model](docs/threat-model.md),
   [security scanning](docs/security-scanning.md), [red-team gate](docs/red-team.md),
+  [sign-in and roles](docs/auth-rbac.md),
   [design review](docs/design-review.md),
   [SLOs](docs/slos.md), [runbook](docs/runbook.md)
 
@@ -165,6 +168,7 @@ src/research_assistant/   the application (reference solution)
   workflows/              the six patterns
   tools/                  free sources, safe fetch, evidence, delivery
   llm/                    model factory: OpenAI, Ollama, cassette replay, scripted test double
+policy/                   rbac.yaml: roles, permissions, tools and routes (reviewed like code)
 modules/                  self-paced course: labs, exercises, quizzes, case studies
 evals/                    datasets, evaluators, thresholds, runner
 tests/                    deterministic unit, integration, cassette and API tests

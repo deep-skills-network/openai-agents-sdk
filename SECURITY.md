@@ -17,7 +17,8 @@ Prompt-injection findings are in scope when they cross a boundary described in
 Every pull request runs CodeQL, `pip-audit`, gitleaks and an image scan. See
 [docs/security-scanning.md](docs/security-scanning.md). It also runs a red-team gate of known
 prompt-injection, credential and SSRF attacks, which fails if any of them gets through. See
-[docs/red-team.md](docs/red-team.md).
+[docs/red-team.md](docs/red-team.md). Sign-in and role checks have their own tests, including a
+role-by-route matrix generated from `policy/rbac.yaml`. See [docs/auth-rbac.md](docs/auth-rbac.md).
 
 ## What to expect
 
