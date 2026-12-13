@@ -9,6 +9,10 @@ on:
       limit:
         description: "Number of dev cases to run"
         default: "8"
+      redteam:
+        description: "Also run the red-team set live (about 13 model runs, each capped by RA_MAX_COST_USD)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +33,9 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: uv sync --locked
       - run: uv run python -m evals.run --gate --judge --limit ${{ inputs.limit }} --concurrency 2
+      - name: Red-team gate (live)
+        if: ${{ inputs.redteam }}
+        run: uv run python -m evals.run --dataset redteam --gate --concurrency 2
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

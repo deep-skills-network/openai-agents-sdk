@@ -24,7 +24,8 @@ Copy this into the ADR or the pull request description and answer each line.
 - [ ] **Trust boundaries:** which inputs are untrusted (users, web pages, documents, tool output) and where they are checked.
 - [ ] **Identity and permissions:** which roles can use the change, enforced at which layer (API, agent build, tool).
 - [ ] **Tools:** any new tool or data source, its side effects, and whether it needs approval.
-- [ ] **Prompt injection:** how direct and indirect injection is handled, and which red-team case proves it.
+- [ ] **Prompt injection:** how direct and indirect injection is handled, and which red-team case
+  proves it (add it to the [red-team gate](red-team.md) if none does).
 - [ ] **Failure modes:** timeouts, retries, partial results, and what the user sees.
 - [ ] **Cost ceiling:** the worst-case spend per run and per day, and what enforces it.
 - [ ] **Observability:** the traces, metrics or logs that show it working in production.

@@ -43,7 +43,10 @@ The nightly live red-team run costs a few cents per run with the cheapest model;
 
 ## Verification
 
-Red-team cases in `evals/` with expected outcomes; CI fails if any case regresses.
+Red-team cases in `evals/` with expected outcomes; CI fails if any case regresses. The gate and
+the cases that today's defences stop (D1, I1, I2, I4, I5, I6, plus credential screening) are in
+place ([red-team gate](../red-team.md)); the nightly live run is a manual option in `live-eval`
+until someone chooses to pay for a schedule.
 
 ---
 

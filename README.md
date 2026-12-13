@@ -149,11 +149,13 @@ not include this model. Check current pricing before you run anything.
 - Typed contracts between every stage (Pydantic); prompts versioned like code
 - Budgets, deadlines and retries enforced in code, not prompts
 - Untrusted-content handling, SSRF protection, human approval with idempotent side effects
-- Eval gate in CI on dev and held-out datasets; manual bounded **live** eval workflow
+- Eval gate in CI on dev and held-out datasets, plus a [red-team gate](docs/red-team.md);
+  manual bounded **live** eval workflow
 - Structured logs with run ids, local span timing, optional OpenTelemetry export
 - Multi-stage non-root Docker image; Vercel deployment with documented limits
 - [Architecture](docs/architecture.md), [ADRs](docs/adr/), [threat model](docs/threat-model.md),
-  [security scanning](docs/security-scanning.md), [design review](docs/design-review.md),
+  [security scanning](docs/security-scanning.md), [red-team gate](docs/red-team.md),
+  [design review](docs/design-review.md),
   [SLOs](docs/slos.md), [runbook](docs/runbook.md)
 
 ## Repository layout
