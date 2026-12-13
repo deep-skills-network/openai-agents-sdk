@@ -42,6 +42,10 @@ jobs:
         run: |
           uv run python -m evals.run --gate
           uv run python -m evals.run --gate --dataset heldout
+      - name: Red-team gate (scripted)
+        # Attack success rate must be 0, every expected flag must fire and benign controls must
+        # pass untouched (evals/thresholds.toml [redteam], docs/red-team.md).
+        run: uv run python -m evals.run --dataset redteam --gate
       - name: Eval gate (replayed live cassettes)
         if: hashFiles('cassettes/*.json') != ''
         run: |

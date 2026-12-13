@@ -4,6 +4,7 @@
     uv run python -m evals.run --workflow all          # compare every pattern
     uv run python -m evals.run --dataset heldout       # held-out set (don't tune on it!)
     uv run python -m evals.run --gate                  # exit 1 if thresholds fail (CI)
+    uv run python -m evals.run --dataset redteam --gate  # red-team gate (see evals/redteam.py)
     RA_MODEL_PROVIDER=openai ... --judge               # live run with LLM judge (costs tokens)
     RA_MODEL_PROVIDER=openai ... --record cassettes/dev-evaluator.json   # record a live run once
     uv run python -m evals.run --replay cassettes/dev-evaluator.json --gate  # replay it, no network
@@ -156,6 +157,20 @@ def build_settings(args: argparse.Namespace) -> Settings:
 
 
 async def main_async(args: argparse.Namespace) -> int:
+    if args.dataset == "redteam":
+        if args.record or args.replay or args.judge:
+            print("the red-team set runs scripted or live only", file=sys.stderr)
+            return 2
+        from evals import redteam
+
+        settings = Settings()
+        wf = args.workflow or "gated"
+        workflows = (
+            sorted(WORKFLOWS)
+            if wf == "all"
+            else (THRESHOLDS["gated_workflows"] if wf == "gated" else wf.split(","))
+        )
+        return await redteam.main_async(args, settings, workflows)
     settings = build_settings(args)
     mode = settings.model_provider.value
     service = ResearchService(settings, persist=False)
@@ -223,7 +238,7 @@ async def main_async(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="evals.run")
-    parser.add_argument("--dataset", default=None, choices=["dev", "heldout"])
+    parser.add_argument("--dataset", default=None, choices=["dev", "heldout", "redteam"])
     parser.add_argument(
         "--workflow", default=None, help="workflow name(s, comma-separated), 'gated' or 'all'"
     )
