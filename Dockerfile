@@ -9,7 +9,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-ins
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 # Apply Debian security updates published since the base image was built; the
 # image scan in .github/workflows/security.yml fails on fixable high CVEs.
 RUN apt-get update \
