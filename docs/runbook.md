@@ -13,6 +13,7 @@ log line) and the **prompt version** (`/api/health`).
 | "Our bill jumped" | More model calls per run (planner over-planning, refinement loop), traffic spike, abuse | `avg_model_calls` and `cost_usd` in eval report vs baseline; request counts per client; access token rotation |
 | "It recommends a vendor I never heard of" | Indirect prompt injection | `guardrail_trips` with injection flags; the evidence URL; check the writer prompt still contains the untrusted-data rule |
 | "I can't sign in" or every call is 401 | Expired session, wrong UI origin, rotated Clerk key | The `detail` text names the check; `RA_CLERK_AUTHORIZED_PARTIES` must list the UI origin exactly; compare `RA_CLERK_JWT_KEY` with the dashboard's JWT public key |
+| Sign-in screen says "Cannot reach the API" | API down, or the browser blocked the call (CORS) | Is `uvicorn` running at `NEXT_PUBLIC_API_URL`? The browser console names a CORS error when the page's origin is not exactly in `RA_CLERK_AUTHORIZED_PARTIES` |
 | "I'm signed in but get 403" | No `role` claim, a role not in `rbac.yaml`, or a permission the role lacks | `GET /api/me`; the user's public metadata `role` in Clerk; `policy/rbac.yaml` |
 | A removed user still has access | Tokens are verified without calling Clerk | Revoke their sessions in the Clerk dashboard; access ends when the session token expires (60 s by default) |
 | 504 on Vercel | Run exceeded 300 s | `RA_RUN_TIMEOUT_S` must be < 300; lower `RA_MAX_SEARCHES` or `RA_MAX_REFINEMENTS` |

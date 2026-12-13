@@ -150,14 +150,15 @@ not include this model. Check current pricing before you run anything.
 - Budgets, deadlines and retries enforced in code, not prompts
 - Untrusted-content handling, SSRF protection, human approval with idempotent side effects
 - [Sign-in and roles](docs/auth-rbac.md): session tokens verified locally, five roles in a
-  reviewed `policy/rbac.yaml`, checked at the API, agent build and tool call
+  reviewed `policy/rbac.yaml`, checked at the API, agent build and tool call; a
+  [Next.js sign-in screen](docs/sign-in-ui.md) with Clerk's free plan
 - Eval gate in CI on dev and held-out datasets, plus a [red-team gate](docs/red-team.md);
   manual bounded **live** eval workflow
 - Structured logs with run ids, local span timing, optional OpenTelemetry export
 - Multi-stage non-root Docker image; Vercel deployment with documented limits
 - [Architecture](docs/architecture.md), [ADRs](docs/adr/), [threat model](docs/threat-model.md),
   [security scanning](docs/security-scanning.md), [red-team gate](docs/red-team.md),
-  [sign-in and roles](docs/auth-rbac.md),
+  [sign-in and roles](docs/auth-rbac.md), [sign-in screen](docs/sign-in-ui.md),
   [design review](docs/design-review.md),
   [SLOs](docs/slos.md), [runbook](docs/runbook.md)
 
@@ -175,6 +176,7 @@ tests/                    deterministic unit, integration, cassette and API test
 cassettes/                recorded live runs, replayed in CI
 docs/                     architecture, ADRs, deployment, threat model, SLOs, runbook
 public/                   web UI (served by FastAPI locally, by the CDN on Vercel)
+web/                      Next.js sign-in screen with Clerk (static export, docs/sign-in-ui.md)
 ```
 
 ## Beyond this repository

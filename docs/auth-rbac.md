@@ -5,9 +5,9 @@ Design: [ADR-0006](adr/0006-clerk-identity.md) (identity with Clerk) and
 [ADR-0007](adr/0007-rbac-policy.md) (roles in a reviewed policy file). Threats: T9 and T10 in
 the [threat model](threat-model.md).
 
-This page covers the backend, which is built. The Next.js sign-in screen with Clerk is the
-next step; until then you can sign tokens yourself with `scripts/dev_auth.py`, which the API
-checks exactly as it checks Clerk's.
+This page covers the backend. The Next.js sign-in screen with Clerk is on the
+[sign-in screen](sign-in-ui.md) page. Without a Clerk app you can sign tokens yourself with
+`scripts/dev_auth.py`, which the API checks exactly as it checks Clerk's.
 
 ## How a request is checked
 
@@ -123,7 +123,6 @@ Undo with `git checkout -- src policy`.
 
 ## What is not covered yet
 
-- The Next.js sign-in screen (step 3b). It needs a free Clerk app.
 - A deleted or banned user keeps access until their session token expires (Clerk's default is
   60 seconds), because verification makes no call to Clerk. Revoke the session in the Clerk
   dashboard to end it sooner.

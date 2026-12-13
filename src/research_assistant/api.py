@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from research_assistant import __version__
@@ -148,6 +148,39 @@ def require(permission: str | None) -> Any:
         return principal
 
     return Depends(check)
+
+
+CORS_METHODS = "GET, POST"
+CORS_HEADERS = "Authorization, Content-Type"
+
+
+@app.middleware("http")
+async def cors(request: Request, call_next):  # type: ignore[no-untyped-def]
+    """Let the Next.js sign-in screen (another origin) call the API, and nothing else.
+
+    Allowed origins are exactly `RA_CLERK_AUTHORIZED_PARTIES`, the same list the token's
+    `azp` must match. No cookies are used (the token travels in `Authorization`), so
+    credentials stay off. An unknown origin gets no CORS headers and the browser blocks it.
+    """
+    origin = request.headers.get("origin")
+    settings: Settings | None = getattr(request.app.state, "settings", None)
+    if origin is None or settings is None or origin not in settings.clerk_authorized_parties:
+        return await call_next(request)  # same-origin, non-browser or unknown origin
+    if request.method == "OPTIONS" and "access-control-request-method" in request.headers:
+        return Response(
+            status_code=204,
+            headers={
+                "Access-Control-Allow-Origin": origin,
+                "Access-Control-Allow-Methods": CORS_METHODS,
+                "Access-Control-Allow-Headers": CORS_HEADERS,
+                "Access-Control-Max-Age": "600",
+                "Vary": "Origin",
+            },
+        )
+    response = await call_next(request)
+    response.headers["Access-Control-Allow-Origin"] = origin
+    response.headers["Vary"] = "Origin"
+    return response
 
 
 @app.middleware("http")
