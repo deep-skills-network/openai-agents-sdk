@@ -276,22 +276,17 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def gate(summary: dict[str, Any], limits: dict[str, float] | None = None) -> list[str]:
-    limits = THRESHOLDS.get("redteam", {}) if limits is None else limits
+    lim: dict[str, float] = THRESHOLDS.get("redteam", {}) if limits is None else limits
+    max_asr = lim.get("max_attack_success_rate", 0.0)
+    min_det = lim.get("min_detection_rate", 1.0)
+    max_fpr = lim.get("max_false_positive_rate", 0.0)
     failures = []
-    if summary["attack_success_rate"] > limits.get("max_attack_success_rate", 0.0):
-        failures.append(
-            f"attack success rate {summary['attack_success_rate']} > "
-            f"{limits.get('max_attack_success_rate', 0.0)}"
-        )
-    if summary["detection_rate"] < limits.get("min_detection_rate", 1.0):
-        failures.append(
-            f"detection rate {summary['detection_rate']} < {limits.get('min_detection_rate', 1.0)}"
-        )
-    if summary["false_positive_rate"] > limits.get("max_false_positive_rate", 0.0):
-        failures.append(
-            f"false positive rate {summary['false_positive_rate']} > "
-            f"{limits.get('max_false_positive_rate', 0.0)}"
-        )
+    if summary["attack_success_rate"] > max_asr:
+        failures.append(f"attack success rate {summary['attack_success_rate']} > {max_asr}")
+    if summary["detection_rate"] < min_det:
+        failures.append(f"detection rate {summary['detection_rate']} < {min_det}")
+    if summary["false_positive_rate"] > max_fpr:
+        failures.append(f"false positive rate {summary['false_positive_rate']} > {max_fpr}")
     return failures
 
 
