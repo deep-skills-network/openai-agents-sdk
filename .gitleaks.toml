@@ -1,0 +1,14 @@
+# gitleaks configuration: the default rules, plus an allowlist for the
+# deliberately fake keys that test credential screening (T5 in
+# docs/threat-model.md). Every allowlisted value contains an alphabet run, so a
+# real key can't match by accident. Add new fakes the same way, never by path.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake keys in tests, evals and the M05 lab (alphabet runs)"
+regexes = [
+  '''(?i)abcdefghijklmnop''',
+  '''eyJhbGciOi\.abc\.def''',
+]
