@@ -23,7 +23,7 @@ from agents import Agent, Runner
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from research_assistant import team
 from research_assistant.auth import (
@@ -232,7 +232,7 @@ def test_production_settings_refuse_weak_auth(tmp_path) -> None:
             environment="production",
             clerk_jwt_key=PUBLIC,
             clerk_authorized_parties=(UI,),
-            access_token="s3cret",
+            access_token=SecretStr("s3cret"),
             **base,
         )
     with pytest.raises(ValidationError, match="AUTHORIZED_PARTIES"):
