@@ -1,0 +1,58 @@
+name: design-review
+
+# Fails a pull request that changes security-sensitive paths without an ADR or
+# threat-model update, unless a maintainer adds the "design-approved" label.
+# See docs/design-review.md.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: design-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  design-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check for a design record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          files="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100" --paginate --jq '.[].filename')"
+          labels="$(jq -r '.pull_request.labels[].name' "$GITHUB_EVENT_PATH")"
+
+          sensitive='^(src/research_assistant/(guardrails\.py|tools/|api\.py|context\.py)|policy/|infra/|\.github/workflows/|Dockerfile$)'
+          design='^(docs/adr/|docs/threat-model\.md$)'
+
+          touched="$(printf '%s\n' "$files" | grep -E "$sensitive" || true)"
+          if [ -z "$touched" ]; then
+            echo "No security-sensitive paths changed."
+            exit 0
+          fi
+
+          echo "Security-sensitive paths changed:"
+          printf '  %s\n' $touched
+
+          if printf '%s\n' "$files" | grep -Eq "$design"; then
+            echo "Design record updated in docs/adr/ or docs/threat-model.md. Passing."
+            exit 0
+          fi
+
+          if printf '%s\n' "$labels" | grep -qx 'design-approved'; then
+            echo "Label design-approved present. Passing."
+            exit 0
+          fi
+
+          echo "::error::This pull request changes security-sensitive paths but no ADR or threat-model update. Add one (see docs/design-review.md), or ask a maintainer for the design-approved label."
+          exit 1
