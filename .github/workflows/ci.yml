@@ -60,6 +60,37 @@ jobs:
           name: eval-report
           path: evals/reports/
 
+  web:
+    # The Next.js sign-in screen (web/, docs/sign-in-ui.md). A fake publishable key is enough
+    # to build: the static export never talks to Clerk at build time.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Fake publishable key
+        # Built at run time so no key-shaped string sits in the repository (gitleaks).
+        # It decodes to "example.clerk.accounts.dev$", a made-up Clerk domain.
+        run: echo "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_$(printf 'example.clerk.accounts.dev$' | base64 -w0)" >> "$GITHUB_ENV"
+      - name: Install (locked, no install scripts)
+        run: npm ci --ignore-scripts
+      - name: Build static export
+        run: npm run build && test -f out/index.html
+      - name: Type check
+        run: npm run typecheck
+      - name: Audit (high and critical)
+        run: npm audit --audit-level=high --omit=dev
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15

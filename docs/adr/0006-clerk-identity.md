@@ -20,7 +20,7 @@ Facts checked on 2026-12-13 ([Clerk pricing](https://clerk.com/pricing),
 
 ## Decision
 
-- The UI moves to **Next.js** with `@clerk/nextjs` for sign-in.
+- The UI moves to **Next.js** with Clerk's React SDK (`@clerk/react`) for sign-in.
 - FastAPI verifies every request itself with PyJWT (`src/research_assistant/auth.py`), making
   the same checks as Clerk's `authenticate_request()`: RS256 signature only (so `alg: none`
   and HS256 key-confusion tokens fail), `exp`, `nbf`, `iat` and `sub` required, `azp` in our
@@ -38,6 +38,17 @@ Facts checked on 2026-12-13 ([Clerk pricing](https://clerk.com/pricing),
   development (with the role `RA_DEV_ROLE`). Start-up fails when `RA_ENVIRONMENT=production`
   has no Clerk key or still sets `RA_ACCESS_TOKEN`, and when a Clerk key has no authorized
   parties.
+
+- The sign-in screen (`web/`, [sign-in screen](../sign-in-ui.md)) is a Next.js **static
+  export**, so S3 and CloudFront can serve it (ADR-0008). That means no Next.js server, no
+  Clerk middleware and no Clerk secret key: only the publishable key, which is public by
+  design. We use `@clerk/react`, not `@clerk/nextjs`, because the Next.js SDK's provider uses
+  Server Actions, which a static export cannot build (found when the first CI build failed). Sign-in opens Clerk's modal; the page asks `useAuth().getToken()` for a fresh
+  session token before each call and sends it as `Authorization: Bearer`. Hiding a control
+  is only a hint; FastAPI decides.
+- FastAPI allows cross-origin calls only from `RA_CLERK_AUTHORIZED_PARTIES` (the same list
+  `azp` must match), for `GET`/`POST` with `Authorization` and `Content-Type`, and without
+  credentials, since no cookie is used. Any other origin gets no CORS headers.
 
 ## Consequences
 
@@ -62,7 +73,8 @@ token signed by another key, a role edited after signing, `alg: none`, HS256 sig
 public key, an oversized token and a wrong issuer (all 401), and a missing or unknown role
 (403). A deleted user is not checked: networkless verification cannot see it, so access ends
 when the session token expires (Clerk's default lifetime is 60 seconds). The runbook covers
-revoking a session in the Clerk dashboard.
+revoking a session in the Clerk dashboard. `test_cors_lets_only_the_sign_in_screen_in` checks
+that only an authorized party gets CORS headers, and the `web` CI job builds the static export.
 
 ---
 

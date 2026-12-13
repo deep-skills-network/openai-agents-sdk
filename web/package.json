@@ -1,0 +1,26 @@
+{
+  "name": "research-assistant-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sign-in screen for the research assistant (Next.js static export + Clerk React SDK). See docs/sign-in-ui.md.",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20.9"
+  },
+  "dependencies": {
+    "@clerk/react": "6.22.1",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -313,6 +313,30 @@ def test_viewer_cannot_start_research(api_client: TestClient) -> None:
     assert r.status_code == 403 and "research:run" in r.json()["detail"]
 
 
+def test_cors_lets_only_the_sign_in_screen_in(api_client: TestClient) -> None:
+    """The browser may call the API only from an origin in RA_CLERK_AUTHORIZED_PARTIES."""
+    ask = {
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "authorization",
+    }
+    ok = api_client.options("/api/research", headers={"Origin": UI, **ask})
+    assert ok.status_code == 204 and ok.headers["access-control-allow-origin"] == UI
+    assert "Authorization" in ok.headers["access-control-allow-headers"]
+    assert "access-control-allow-credentials" not in ok.headers  # no cookies, token in header
+
+    evil = api_client.options("/api/research", headers={"Origin": "https://evil.example", **ask})
+    assert "access-control-allow-origin" not in evil.headers
+
+    me = api_client.get("/api/me", headers={"Origin": UI, **bearer("learner")})
+    assert me.status_code == 200 and me.headers["access-control-allow-origin"] == UI
+    denied = api_client.get("/api/me", headers={"Origin": UI})  # CORS is not sign-in
+    assert denied.status_code == 401 and denied.headers["access-control-allow-origin"] == UI
+    other = api_client.get(
+        "/api/me", headers={"Origin": "https://evil.example", **bearer("learner")}
+    )
+    assert "access-control-allow-origin" not in other.headers
+
+
 # ---------------------------------------------------- layers 2 and 3: agents and tools
 
 

@@ -3,7 +3,7 @@
   "functions": {
     "app.py": {
       "maxDuration": 300,
-      "excludeFiles": "{modules,tests,evals,docs,infra,.data,notebooks}/**"
+      "excludeFiles": "{modules,tests,evals,docs,infra,web,.data,notebooks}/**"
     }
   }
 }
