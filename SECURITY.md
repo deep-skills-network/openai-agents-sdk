@@ -12,6 +12,11 @@ Helpful details: what you found, the steps to reproduce it, and what an attacker
 Prompt-injection findings are in scope when they cross a boundary described in
 [the threat model](docs/threat-model.md), for example reaching a tool or data the user's role should not reach.
 
+## Automated checks
+
+Every pull request runs CodeQL, `pip-audit`, gitleaks and an image scan. See
+[docs/security-scanning.md](docs/security-scanning.md).
+
 ## What to expect
 
 - An acknowledgement within 7 days.

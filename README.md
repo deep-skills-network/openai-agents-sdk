@@ -153,6 +153,7 @@ not include this model. Check current pricing before you run anything.
 - Structured logs with run ids, local span timing, optional OpenTelemetry export
 - Multi-stage non-root Docker image; Vercel deployment with documented limits
 - [Architecture](docs/architecture.md), [ADRs](docs/adr/), [threat model](docs/threat-model.md),
+  [security scanning](docs/security-scanning.md), [design review](docs/design-review.md),
   [SLOs](docs/slos.md), [runbook](docs/runbook.md)
 
 ## Repository layout
