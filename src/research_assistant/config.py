@@ -109,11 +109,22 @@ class Settings(BaseSettings):
 
     # -------------------------------------------------------------- app / api
     data_dir: str = ".data"
-    access_token: SecretStr | None = None  # shared token protecting the public demo
+    access_token: SecretStr | None = None  # shared token: local and demo only, never production
     rate_limit_per_minute: int = 5
     environment: str = "local"
     # Set automatically by Vercel ("1"). Used to enforce platform limits at start-up.
     on_vercel: bool = Field(default=False, alias="VERCEL")
+
+    # ------------------------------------------------------ identity and roles
+    # Sign-in with Clerk (ADR-0006). Setting the public key turns token checks on.
+    clerk_jwt_key: str | None = None  # PEM public key: Clerk dashboard > API keys
+    clerk_authorized_parties: tuple[str, ...] = ()  # UI origins, e.g. ["http://localhost:3000"]
+    clerk_issuer: str | None = None  # your Clerk Frontend API URL (optional extra check)
+    clerk_role_claim: str = "role"  # session-token claim that carries the role name
+    # Roles and permissions (ADR-0007). Relative paths are from the project root.
+    rbac_policy: str = "policy/rbac.yaml"
+    # Role given to callers when Clerk is off (shared token or no auth). Local only.
+    dev_role: str = "analyst"
 
     # ------------------------------------------------------------- delivery
     delivery_dir: str = ".data/outbox"
@@ -133,12 +144,30 @@ class Settings(BaseSettings):
             raise ValueError("RA_CASSETTE_RECORD=true requires RA_CASSETTE=<path to write>")
         if self.cassette_record and self.model_provider is ModelProvider.REPLAY:
             raise ValueError("Cannot record while replaying; record from a live provider")
+        if self.clerk_jwt_key and not self.clerk_authorized_parties:
+            raise ValueError(
+                "RA_CLERK_JWT_KEY needs RA_CLERK_AUTHORIZED_PARTIES (your UI origins), "
+                "or tokens issued for any other app would be accepted"
+            )
+        if self.environment == "production":
+            if not self.clerk_jwt_key:
+                raise ValueError(
+                    "RA_ENVIRONMENT=production requires Clerk sign-in (RA_CLERK_JWT_KEY)"
+                )
+            if self.access_token is not None:
+                raise ValueError("RA_ACCESS_TOKEN is for local demos; remove it in production")
         if self.on_vercel and self.run_timeout_s > VERCEL_SAFE_TIMEOUT_S:
             raise ValueError(
                 f"RA_RUN_TIMEOUT_S={self.run_timeout_s:.0f} is too close to Vercel's 300 s "
                 f"function limit; use <= {VERCEL_SAFE_TIMEOUT_S:.0f} (case study FS-OPS-06)"
             )
         return self
+
+    @property
+    def auth_mode(self) -> str:
+        if self.clerk_jwt_key:
+            return "clerk"
+        return "shared-token" if self.access_token is not None else "none"
 
     @property
     def uses_cassette(self) -> bool:

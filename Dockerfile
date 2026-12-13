@@ -20,6 +20,7 @@ WORKDIR /app
 COPY --from=build --chown=app:app /app/.venv /app/.venv
 COPY --from=build --chown=app:app /app/src /app/src
 COPY --chown=app:app public ./public
+COPY --chown=app:app policy ./policy
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     RA_LOG_JSON=true \

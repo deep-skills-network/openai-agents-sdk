@@ -81,4 +81,6 @@ async def deliver_report(
         subject: A short subject line.
         markdown_body: The full report in Markdown.
     """
+    if not ctx.context.may_use_tool("deliver_report"):
+        return ctx.context.denied("deliver_report")
     return await deliver(ctx.context, subject, markdown_body)

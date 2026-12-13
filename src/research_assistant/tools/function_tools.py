@@ -33,6 +33,9 @@ RESULTS_PER_SEARCH = 4
 
 async def run_search(ctx: ResearchContext, source: SourceKind, query: str) -> str:
     """Shared implementation used by tools *and* coded workflows."""
+    tool = f"search_{source.value}"
+    if not ctx.may_use_tool(tool):  # tool-call check: the third RBAC layer
+        return ctx.denied(tool)
     try:
         ctx.budget.reserve_search()
     except BudgetExceededError:
@@ -152,6 +155,8 @@ async def read_page(ctx: RunContextWrapper[ResearchContext], url: str) -> str:
         url: The exact https URL from a previous search result.
     """
     rc = ctx.context
+    if not rc.may_use_tool("read_page"):
+        return rc.denied("read_page")
     rc.tool_calls += 1
     try:
         text = await fetch_text(

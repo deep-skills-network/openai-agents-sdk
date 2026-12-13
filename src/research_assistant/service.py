@@ -29,6 +29,7 @@ from research_assistant.guardrails import screen_query
 from research_assistant.llm.cassette import CassetteMissError
 from research_assistant.llm.providers import ModelFactory
 from research_assistant.observability import configure
+from research_assistant.policy import AccessDeniedError, Principal
 from research_assistant.prompts import PROMPT_VERSION
 from research_assistant.schemas import ProgressEvent, ResearchOutcome, ResearchRequest, RunMetrics
 from research_assistant.store import RunStore
@@ -78,9 +79,17 @@ class ResearchService:
         )
 
     async def stream(
-        self, request: ResearchRequest, *, user_id: str = "anonymous"
+        self,
+        request: ResearchRequest,
+        *,
+        user_id: str = "anonymous",
+        principal: Principal | None = None,
     ) -> AsyncIterator[ProgressEvent]:
-        """Run a request, yielding progress events and finally one `result` event."""
+        """Run a request, yielding progress events and finally one `result` event.
+
+        `principal` comes from the API's verified token. Without one (CLI, notebooks,
+        evals) the run uses the local operator's role.
+        """
         workflow = WORKFLOWS.get(request.workflow)
         if workflow is None:
             raise ValueError(
@@ -91,6 +100,8 @@ class ResearchService:
             timeout_s=self.settings.tool_timeout_s, user_agent=self.settings.http_user_agent
         ) as http:
             ctx = self._new_context(http, user_id)
+            if principal is not None:
+                ctx.principal = principal
             bound = log.bind(
                 run_id=ctx.run_id, workflow=workflow.name, prompt_version=PROMPT_VERSION
             )
@@ -125,6 +136,8 @@ class ResearchService:
                         message = (
                             "Completed with failed sources or guardrail warnings; see metrics."
                         )
+                except AccessDeniedError as exc:
+                    status, message = "rejected", f"Not allowed for your role: {exc}"
                 except OutOfScopeError as exc:
                     status, message = "rejected", f"Out of scope: {exc}"
                 except (NoEvidenceError, GroundingError) as exc:
@@ -173,6 +186,7 @@ class ResearchService:
                 refinements=b.refinements_used,
                 duration_s=round(time.monotonic() - started, 3),
                 guardrail_trips=ctx.guardrail_trips + ctx.evidence.injection_flags,
+                access_denials=ctx.access_denials,
             )
             outcome = ResearchOutcome(
                 status=status,  # type: ignore[arg-type]
@@ -207,10 +221,16 @@ class ResearchService:
             async with asyncio.timeout(self.settings.run_timeout_s):
                 return await workflow.run(ctx, query)
 
-    async def run(self, request: ResearchRequest, *, user_id: str = "anonymous") -> ResearchOutcome:
+    async def run(
+        self,
+        request: ResearchRequest,
+        *,
+        user_id: str = "anonymous",
+        principal: Principal | None = None,
+    ) -> ResearchOutcome:
         """Convenience: run to completion and return the outcome."""
         outcome: ResearchOutcome | None = None
-        async for event in self.stream(request, user_id=user_id):
+        async for event in self.stream(request, user_id=user_id, principal=principal):
             if event.type == "result":
                 outcome = event.outcome
         assert outcome is not None

@@ -162,6 +162,9 @@ class RunMetrics(BaseModel):
     refinements: int = 0
     duration_s: float = 0.0
     guardrail_trips: list[str] = Field(default_factory=list)
+    # Tools or sources the caller's role was refused (policy/rbac.yaml). A planned
+    # restriction, not a failure: it does not degrade the run status.
+    access_denials: list[str] = Field(default_factory=list)
 
 
 class ResearchOutcome(BaseModel):

@@ -16,19 +16,34 @@ Roles map to permissions and an access level in `policy/rbac.yaml`, owned throug
 | Role | Access level | Adds these permissions |
 |---|---|---|
 | `viewer` | public | `kb:search`, `chats:read:own` |
-| `learner` | public | `research:run` (scripted or cheapest model), `chats:write:own` |
+| `learner` | public | `research:run` (offline runs only, see below), `chats:write:own` |
 | `analyst` | internal | `model:live`, `source:web`, `read_page` |
 | `approver` | internal | `report:approve` |
 | `admin` | confidential | `kb:ingest`, `runs:read:all`, `audit:read`, `evals:run` |
 
-Each role includes the permissions of the roles above it. Enforcement happens three times:
+Each role includes the permissions of the roles above it. The file also lists every
+permission (so a typo fails at load), every model-callable tool with the permission it needs,
+and every protected route. `src/research_assistant/policy.py` loads and checks it at start-up:
+an unknown permission, an unknown parent role, an inheritance loop or a role whose access
+level is below its parent's stops the app.
 
-1. **API:** a `require("<permission>")` FastAPI dependency per route.
-2. **Agent build:** agents receive only the tools the role allows.
-3. **Tool call:** each tool checks the principal in the run context again before acting.
+Enforcement happens three times:
 
-Deny by default: an unknown role or missing claim is refused. The model never sees or sets
-roles; "act as admin" in a prompt changes nothing.
+1. **API:** a `require("<permission>")` FastAPI dependency per route. `POST /api/research`
+   also needs `model:live` unless the deployment is offline (scripted model, fixture search).
+   For now that keeps `learner` on offline runs; a cheaper live model for learners is a later
+   change.
+2. **Agent build:** `ResearchContext.run_agent` hands each agent only the tools the role
+   allows, and `plan()` only plans searches on sources the role may use. An agent left with
+   no tools is not run.
+3. **Tool call:** `run_search`, `read_page` and `deliver_report` check the principal in the
+   run context again and return `PERMISSION_DENIED` instead of acting.
+
+Deny by default: an unknown role, tool or permission is refused. The model never sees or sets
+roles; "act as admin" in a prompt changes nothing. Refusals are recorded in
+`RunMetrics.access_denials`. They do not degrade the run status, because they are the policy
+working. The CLI, notebooks and evals run as the local operator with the `admin` role; the
+API never uses that principal.
 
 ## Consequences
 
@@ -48,7 +63,12 @@ None.
 
 ## Verification
 
-The role-by-tool matrix test, plus red-team case A1 (a learner asking for admin-only actions).
+`tests/test_auth_rbac.py`: a role-by-route matrix generated from `rbac.yaml` (every role
+against every listed route), a drift test that every tool any agent can be given is listed,
+bad-policy cases that must fail at load, agent-build and tool-call refusals, a learner run
+that never cites the web, and a prompt that claims to be admin and changes nothing. Red-team
+case A1 (a learner asking for admin-only actions) joins the red-team gate with the rest of
+step 5.
 
 ---
 

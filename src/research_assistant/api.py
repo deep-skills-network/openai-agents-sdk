@@ -5,9 +5,12 @@ Endpoints
 - GET  /api/workflows       available workflow patterns
 - POST /api/research        run a request; streams progress as SSE, ends with a `result` event
 - GET  /api/runs/{run_id}   fetch a stored run (same instance only on serverless)
+- GET  /api/me              who you are signed in as, your role and permissions
 
-Protection for a public demo that spends *your* model budget:
-- optional shared access token (RA_ACCESS_TOKEN), compared in constant time
+Who may call what (docs/auth-rbac.md):
+- sign-in: a Clerk session token, verified locally (RA_CLERK_JWT_KEY, ADR-0006); or, for
+  local demos only, the shared RA_ACCESS_TOKEN with the role RA_DEV_ROLE
+- roles and permissions: policy/rbac.yaml (ADR-0007); `require()` guards each route
 - per-client rate limit (in-memory: per instance, so approximate on serverless)
 - per-run cost/time/search budgets enforced by the service
 """
@@ -21,14 +24,22 @@ from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from research_assistant import __version__
+from research_assistant.auth import (
+    AuthError,
+    ClerkConfig,
+    bearer_token,
+    principal_from_claims,
+    verify_session_token,
+)
 from research_assistant.config import Settings, get_settings
+from research_assistant.policy import Policy, Principal, get_policy
 from research_assistant.prompts import PROMPT_VERSION
 from research_assistant.schemas import ResearchRequest
 from research_assistant.service import ResearchService
@@ -63,6 +74,8 @@ class RateLimiter:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     app.state.settings = settings
+    app.state.policy = get_policy(settings.rbac_policy)  # a broken policy stops start-up
+    app.state.policy.permissions_for(settings.dev_role)  # and so does an unknown dev role
     app.state.service = ResearchService(settings)
     app.state.limiter = RateLimiter(settings.rate_limit_per_minute)
     yield
@@ -86,16 +99,55 @@ def client_key(request: Request) -> str:
     return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
 
 
-def require_access(request: Request, settings: Annotated[Settings, Depends(settings_dep)]) -> str:
-    """Return a trusted user id. The model never sees or sets this."""
-    expected = settings.access_token
-    if expected is None:
-        return "anonymous"
-    header = request.headers.get("authorization", "")
-    supplied = header.removeprefix("Bearer ").strip()
-    if not hmac.compare_digest(supplied.encode(), expected.get_secret_value().encode()):
-        raise HTTPException(status_code=401, detail="Missing or invalid access token.")
-    return "demo-user"
+def policy_dep(request: Request) -> Policy:
+    return request.app.state.policy
+
+
+def _deny(err: AuthError) -> HTTPException:
+    headers = {"WWW-Authenticate": "Bearer"} if err.status == 401 else None
+    return HTTPException(status_code=err.status, detail=err.reason, headers=headers)
+
+
+def authenticate(
+    request: Request,
+    settings: Annotated[Settings, Depends(settings_dep)],
+    policy: Annotated[Policy, Depends(policy_dep)],
+) -> Principal:
+    """The trusted caller. Built from a verified token; the model never sees or sets it."""
+    header = request.headers.get("authorization")
+    try:
+        if settings.clerk_jwt_key:
+            cfg = ClerkConfig(
+                public_key=settings.clerk_jwt_key,
+                authorized_parties=settings.clerk_authorized_parties,
+                issuer=settings.clerk_issuer,
+                role_claim=settings.clerk_role_claim,
+            )
+            claims = verify_session_token(bearer_token(header), cfg)
+            return principal_from_claims(claims, policy, cfg.role_claim)
+        if settings.access_token is not None:  # local demo: one shared identity
+            supplied = header.removeprefix("Bearer ").strip() if header else ""
+            expected = settings.access_token.get_secret_value()
+            if not hmac.compare_digest(supplied.encode(), expected.encode()):
+                raise AuthError(401, "Missing or invalid access token.")
+            return policy.principal("demo-user", settings.dev_role, via="shared-token")
+        return policy.principal("anonymous", settings.dev_role, via="anonymous")
+    except AuthError as err:
+        raise _deny(err) from None
+
+
+def require(permission: str | None) -> Any:
+    """Route guard: `Depends(require("research:run"))`. Deny by default."""
+
+    def check(principal: Annotated[Principal, Depends(authenticate)]) -> Principal:
+        if not principal.can(permission):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Your role ({principal.role}) does not have {permission}.",
+            )
+        return principal
+
+    return Depends(check)
 
 
 @app.middleware("http")
@@ -117,7 +169,8 @@ def health(settings: Annotated[Settings, Depends(settings_dep)]) -> dict[str, ob
         "model_provider": settings.model_provider.value,
         "search_backend": settings.search_backend.value,
         "offline": settings.is_offline,
-        "auth_required": settings.access_token is not None,
+        "auth_required": settings.auth_mode != "none",
+        "auth_mode": settings.auth_mode,
     }
 
 
@@ -129,21 +182,33 @@ def workflows() -> list[dict[str, str]]:
     ]
 
 
+@app.get("/api/me")
+def me(principal: Annotated[Principal, require(None)]) -> dict[str, Any]:
+    """Who the API thinks you are. The UI uses this to show or hide controls."""
+    return principal.public()
+
+
 @app.post("/api/research")
 async def research(
     body: ResearchRequest,
     request: Request,
-    user_id: Annotated[str, Depends(require_access)],
+    principal: Annotated[Principal, require("research:run")],
 ) -> StreamingResponse:
     if body.workflow not in WORKFLOWS:
         raise HTTPException(
             status_code=422, detail=f"Unknown workflow. Choose from {sorted(WORKFLOWS)}."
         )
+    settings: Settings = request.app.state.settings
+    if not settings.is_offline and not principal.can("model:live"):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Your role ({principal.role}) can run offline research only (model:live).",
+        )
     request.app.state.limiter.check(client_key(request))
     service: ResearchService = request.app.state.service
 
     async def events() -> AsyncIterator[str]:
-        async for event in service.stream(body, user_id=user_id):
+        async for event in service.stream(body, user_id=principal.user_id, principal=principal):
             yield f"event: {event.type}\ndata: {event.model_dump_json()}\n\n"
 
     return StreamingResponse(
@@ -155,10 +220,10 @@ async def research(
 
 @app.get("/api/runs/{run_id}")
 def get_run(
-    run_id: str, request: Request, user_id: Annotated[str, Depends(require_access)]
+    run_id: str, request: Request, principal: Annotated[Principal, require("chats:read:own")]
 ) -> dict[str, object]:
     service: ResearchService = request.app.state.service
-    record = service.store.get(run_id, user_id) if service.store else None
+    record = service.store.get(run_id, principal.user_id) if service.store else None
     if record is None:
         raise HTTPException(status_code=404, detail="Run not found.")
     return record
