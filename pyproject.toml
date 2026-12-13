@@ -15,7 +15,7 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "structlog>=26.1.0",
     "tenacity>=9.2.1",
-    "uvicorn[standard]>=0.55.0",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [project.optional-dependencies]
