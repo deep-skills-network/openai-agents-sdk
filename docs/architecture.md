@@ -96,6 +96,15 @@ See [docs/adr](adr/). Summary:
 4. Prompts, schemas and eval sets are versioned with code ([ADR-0004](adr/0004-versioning.md)).
 5. Vercel serverless for the demo, with explicit limits ([ADR-0005](adr/0005-vercel-deployment.md)).
 
+Proposed for Level 2 (see [design review](design-review.md)):
+
+6. Clerk for identity; every authorization decision in the backend ([ADR-0006](adr/0006-clerk-identity.md)).
+7. Role-based access control in a reviewed policy file ([ADR-0007](adr/0007-rbac-policy.md)).
+8. AWS Lambda behind CloudFront for the production deployment ([ADR-0008](adr/0008-aws-runtime.md)).
+9. GitHub Actions, Terraform and OIDC with gated environments ([ADR-0009](adr/0009-cicd-and-promotion.md)).
+10. Layered defence against direct and indirect prompt injection ([ADR-0010](adr/0010-prompt-injection-defence.md)).
+11. Postgres with pgvector, row-level security and saved chats ([ADR-0011](adr/0011-data-layer-pgvector.md)).
+
 ---
 
 <!-- skillup-branding:start -->

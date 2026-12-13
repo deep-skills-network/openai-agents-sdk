@@ -1,0 +1,23 @@
+# Code owners review changes to the design, security controls and deployment.
+# Enforced only when the repository ruleset turns on "Require review from Code Owners".
+# Later rules win, so the catch-all comes first.
+
+*                                   @sanjaynegi-ai
+
+# Design records and security docs
+/docs/adr/                          @sanjaynegi-ai
+/docs/threat-model.md               @sanjaynegi-ai
+/docs/design-review.md              @sanjaynegi-ai
+/SECURITY.md                        @sanjaynegi-ai
+
+# Security controls in code
+/src/research_assistant/guardrails.py  @sanjaynegi-ai
+/src/research_assistant/tools/         @sanjaynegi-ai
+/src/research_assistant/api.py         @sanjaynegi-ai
+/src/research_assistant/context.py     @sanjaynegi-ai
+/policy/                               @sanjaynegi-ai
+
+# Delivery and infrastructure
+/.github/                           @sanjaynegi-ai
+/infra/                             @sanjaynegi-ai
+/Dockerfile                         @sanjaynegi-ai
