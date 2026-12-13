@@ -44,7 +44,7 @@ files is still caught.
    review date.
 2. **gitleaks:** treat any real key as leaked: revoke it at the provider first, then remove it. Deleting
    the commit does not make it safe. Only add an allowlist entry for a value that is provably fake.
-3. **Grype:** rebuild on a newer base image (Dependabot usually has the PR ready). If the finding is
+3. **Grype:** the runtime stage of the `Dockerfile` runs `apt-get upgrade`, so a rebuild picks up Debian security fixes. If a finding remains, move to a newer base image (Dependabot usually has the PR ready). If the finding is
    in a Python package, fix it in `uv.lock` as for pip-audit.
 4. **CodeQL:** fix the code, or dismiss the alert in the Security tab with a reason a reviewer can check.
 

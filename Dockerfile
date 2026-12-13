@@ -10,7 +10,12 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 
 FROM python:3.12-slim-bookworm AS runtime
-RUN useradd --create-home --uid 10001 app
+# Apply Debian security updates published since the base image was built; the
+# image scan in .github/workflows/security.yml fails on fixable high CVEs.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY --from=build --chown=app:app /app/.venv /app/.venv
 COPY --from=build --chown=app:app /app/src /app/src
