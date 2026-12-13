@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class SourceKind(StrEnum):
@@ -32,6 +32,26 @@ class ResearchRequest(BaseModel):
     @classmethod
     def _strip(cls, v: str) -> str:
         return " ".join(v.split())
+
+
+class KbSearchRequest(BaseModel):
+    """POST /api/kb/search. Who may read what comes from the token, never from this body."""
+
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=2, max_length=300)
+    k: int = Field(default=5, ge=1, le=10)
+
+
+class KbDocumentRequest(BaseModel):
+    """POST /api/kb/documents. The tenant and owner come from the token, not from here, and
+    `extra="forbid"` turns an attempt to send them into a 422."""
+
+    model_config = ConfigDict(extra="forbid")
+    doc_id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,62}$")
+    title: str = Field(min_length=2, max_length=200)
+    body: str = Field(min_length=2, max_length=20_000)
+    access_level: str
+    allowed_roles: list[str] = Field(default_factory=list, max_length=5)
 
 
 class RouteDecision(BaseModel):

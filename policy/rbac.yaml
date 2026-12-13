@@ -8,12 +8,13 @@
 #   from this file. A token or a prompt cannot add a permission or raise an access level.
 version: 1
 
-# Lowest first. Step 4 filters the knowledge base by these levels.
+# Lowest first. The knowledge base (src/research_assistant/knowledge.py, ADR-0011) returns a
+# document only to callers whose level is at or above the document's.
 access_levels: [public, internal, confidential]
 
 # Every permission the code may check. A typo anywhere else in this file fails at load.
 permissions:
-  kb:search: Search the knowledge base (step 4)
+  kb:search: Search the knowledge base, filtered by tenant, access level and role
   chats:read:own: Read your own saved runs and chats
   research:run: Start a research run (offline scripted runs only without model:live)
   chats:write:own: Save chats (step 4)
@@ -21,7 +22,7 @@ permissions:
   source:web: Let agents search the general web
   read_page: Let agents open and read a web page
   report:approve: Approve deliver_report (the human-in-the-loop step)
-  kb:ingest: Add documents to the knowledge base (step 4)
+  kb:ingest: Add documents to the knowledge base (own tenant, up to own access level)
   runs:read:all: Read every user's runs (step 4)
   audit:read: Read the audit log (step 4)
   evals:run: Start evaluation runs from the API (later step)
@@ -67,3 +68,5 @@ routes:
   GET /api/me: null
   POST /api/research: research:run
   GET /api/runs/{run_id}: chats:read:own
+  POST /api/kb/search: kb:search
+  POST /api/kb/documents: kb:ingest

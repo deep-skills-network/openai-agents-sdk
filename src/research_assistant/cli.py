@@ -3,6 +3,8 @@
 uv run research-assistant ask "Compare agent frameworks for enterprise use" --workflow evaluator
 uv run research-assistant workflows
 uv run research-assistant serve
+uv run research-assistant kb search "release approval checklist" --role analyst
+uv run research-assistant kb seed     # writes fixtures/kb to Postgres (needs RA_DATABASE_URL)
 """
 
 from __future__ import annotations
@@ -34,6 +36,40 @@ async def _ask(query: str, workflow: str, faults: str | None, show_metrics: bool
     return 1
 
 
+async def _kb(args: argparse.Namespace) -> int:
+    from research_assistant.knowledge import (
+        PostgresKnowledgeStore,
+        build_store,
+        load_fixture_documents,
+        scope_for,
+    )
+    from research_assistant.policy import get_policy
+
+    settings = get_settings()
+    policy = get_policy(settings.rbac_policy)
+    dsn = settings.database_url.get_secret_value() if settings.database_url else None
+    store = build_store(dsn, policy)
+    if isinstance(store, PostgresKnowledgeStore):
+        await store.verify()
+    if args.kb_command == "seed":
+        if not isinstance(store, PostgresKnowledgeStore):
+            print(
+                "Set RA_DATABASE_URL first; without it the knowledge base lives in memory "
+                "and is seeded at start-up.",
+                file=sys.stderr,
+            )
+            return 1
+        count = await store.seed(load_fixture_documents())
+        print(f"Wrote {count} chunks from fixtures/kb to Postgres.")
+        return 0
+    principal = policy.principal("cli", args.role, org_id=args.org)
+    scope = scope_for(principal, policy)
+    print(f"# {store.backend} store, scope {scope.public(policy.spec.access_levels)}")
+    for hit in await store.search(args.query, scope, k=args.k):
+        print(f"{hit.score:.3f}  {hit.access_level:<12} {hit.doc_id}  {hit.title}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="research-assistant")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -51,7 +87,18 @@ def main(argv: list[str] | None = None) -> int:
     serve = sub.add_parser("serve", help="Run the API + web UI locally")
     serve.add_argument("--port", type=int, default=8000)
 
+    kb = sub.add_parser("kb", help="Knowledge base: search as a role, or seed Postgres")
+    kb_sub = kb.add_subparsers(dest="kb_command", required=True)
+    kb_search = kb_sub.add_parser("search", help="Search as a given role")
+    kb_search.add_argument("query")
+    kb_search.add_argument("--role", default="viewer", help="Role to search as (rbac.yaml)")
+    kb_search.add_argument("--org", default=None, help="Clerk organization id (tenant)")
+    kb_search.add_argument("-k", type=int, default=5)
+    kb_sub.add_parser("seed", help="Write fixtures/kb to Postgres (RA_DATABASE_URL)")
+
     args = parser.parse_args(argv)
+    if args.command == "kb":
+        return asyncio.run(_kb(args))
     if args.command == "ask":
         return asyncio.run(_ask(args.query, args.workflow, args.faults, args.metrics))
     if args.command == "workflows":

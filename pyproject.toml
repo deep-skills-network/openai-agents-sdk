@@ -13,6 +13,7 @@ dependencies = [
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "pyjwt[crypto]>=2.15.1",  # verify Clerk session tokens locally (ADR-0006)
+    "psycopg[binary]>=3.3.2",  # Postgres knowledge base (ADR-0011), used when RA_DATABASE_URL is set
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",  # policy/rbac.yaml (ADR-0007)
     "structlog>=26.1.0",

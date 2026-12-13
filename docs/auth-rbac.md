@@ -48,7 +48,7 @@ role, so local work is unchanged.
 | `learner` | public | `research:run`, `chats:write:own` | offline runs only; GitHub and papers, no general web |
 | `analyst` | internal | `model:live`, `source:web`, `read_page` | live model, every source |
 | `approver` | internal | `report:approve` | can deliver a report after human approval |
-| `admin` | confidential | `kb:ingest`, `runs:read:all`, `audit:read`, `evals:run` | knowledge base and audit (used from step 4) |
+| `admin` | confidential | `kb:ingest`, `runs:read:all`, `audit:read`, `evals:run` | adds knowledge base documents; reads confidential ones |
 
 Each role includes everything above it. The file also maps every tool and every protected
 route to a permission. Anything not listed is refused.
@@ -126,8 +126,8 @@ Undo with `git checkout -- src policy`.
 - A deleted or banned user keeps access until their session token expires (Clerk's default is
   60 seconds), because verification makes no call to Clerk. Revoke the session in the Clerk
   dashboard to end it sooner.
-- `runs:read:all`, `kb:*` and `audit:read` are in the policy but no route uses them until the
-  data layer (step 4).
+- `kb:search` and `kb:ingest` guard the knowledge base routes ([knowledge base](knowledge-base.md)).
+  `runs:read:all` and `audit:read` are in the policy but no route uses them yet.
 - Red-team case A1 (a learner asking for admin-only actions) joins the red-team gate with the
   rest of step 5.
 

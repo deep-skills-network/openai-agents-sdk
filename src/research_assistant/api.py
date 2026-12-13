@@ -6,6 +6,8 @@ Endpoints
 - POST /api/research        run a request; streams progress as SSE, ends with a `result` event
 - GET  /api/runs/{run_id}   fetch a stored run (same instance only on serverless)
 - GET  /api/me              who you are signed in as, your role and permissions
+- POST /api/kb/search       search the knowledge base; you only get what your role may read
+- POST /api/kb/documents    add a document to your tenant's knowledge base (admin)
 
 Who may call what (docs/auth-rbac.md):
 - sign-in: a Clerk session token, verified locally (RA_CLERK_JWT_KEY, ADR-0006); or, for
@@ -39,9 +41,16 @@ from research_assistant.auth import (
     verify_session_token,
 )
 from research_assistant.config import Settings, get_settings
+from research_assistant.knowledge import (
+    Document,
+    KnowledgeError,
+    KnowledgeStore,
+    build_store,
+    scope_for,
+)
 from research_assistant.policy import Policy, Principal, get_policy
 from research_assistant.prompts import PROMPT_VERSION
-from research_assistant.schemas import ResearchRequest
+from research_assistant.schemas import KbDocumentRequest, KbSearchRequest, ResearchRequest
 from research_assistant.service import ResearchService
 from research_assistant.workflows import WORKFLOWS
 
@@ -78,6 +87,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.policy.permissions_for(settings.dev_role)  # and so does an unknown dev role
     app.state.service = ResearchService(settings)
     app.state.limiter = RateLimiter(settings.rate_limit_per_minute)
+    dsn = settings.database_url.get_secret_value() if settings.database_url else None
+    app.state.kb = build_store(dsn, app.state.policy)
+    verify = getattr(app.state.kb, "verify", None)
+    if verify is not None:
+        await verify()  # refuses a database role that would bypass row-level security
     yield
 
 
@@ -260,6 +274,49 @@ def get_run(
     if record is None:
         raise HTTPException(status_code=404, detail="Run not found.")
     return record
+
+
+@app.post("/api/kb/search")
+async def kb_search(
+    body: KbSearchRequest, request: Request, principal: Annotated[Principal, require("kb:search")]
+) -> dict[str, Any]:
+    """Only chunks the caller may read, filtered before ranking (ADR-0011).
+
+    `scope` is echoed so learners can see exactly what the store was told about them.
+    """
+    policy: Policy = request.app.state.policy
+    store: KnowledgeStore = request.app.state.kb
+    scope = scope_for(principal, policy)
+    hits = await store.search(body.query, scope, k=body.k)
+    return {
+        "backend": store.backend,
+        "scope": scope.public(policy.spec.access_levels),
+        "hits": [h.public() for h in hits],
+    }
+
+
+@app.post("/api/kb/documents", status_code=201)
+async def kb_add_document(
+    body: KbDocumentRequest, request: Request, principal: Annotated[Principal, require("kb:ingest")]
+) -> dict[str, Any]:
+    policy: Policy = request.app.state.policy
+    store: KnowledgeStore = request.app.state.kb
+    scope = scope_for(principal, policy)
+    doc = Document(
+        doc_id=body.doc_id,
+        title=body.title,
+        body=body.body,
+        access_level=body.access_level,
+        tenant_id=scope.tenant_id,  # from the token, never from the body
+        allowed_roles=tuple(body.allowed_roles),
+        owner_id=principal.user_id,
+        source="api",
+    )
+    try:
+        chunks = await store.ingest(doc, scope)
+    except KnowledgeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"doc_id": doc.doc_id, "tenant_id": doc.tenant_id, "chunks": chunks}
 
 
 # Locally (uvicorn/Docker) serve the UI from ./public. On Vercel the platform serves

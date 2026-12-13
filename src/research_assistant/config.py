@@ -126,6 +126,12 @@ class Settings(BaseSettings):
     # Role given to callers when Clerk is off (shared token or no auth). Local only.
     dev_role: str = "analyst"
 
+    # ---------------------------------------------------------- knowledge base
+    # Postgres + pgvector with row-level security (ADR-0011, docs/knowledge-base.md). Unset:
+    # an in-memory knowledge base seeded from fixtures/kb, so nothing else is needed.
+    # Must connect as the app role (ra_app), never the owner: start-up refuses otherwise.
+    database_url: SecretStr | None = None
+
     # ------------------------------------------------------------- delivery
     delivery_dir: str = ".data/outbox"
     smtp_host: str | None = None  # e.g. localhost with Mailpit on 1025

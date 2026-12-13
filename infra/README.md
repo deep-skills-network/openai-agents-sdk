@@ -1,9 +1,15 @@
 # infra/ (Level 3, coming as follow-up PRs)
 
+Here today:
+
+- `db/001_knowledge.sql`: the knowledge base table, row-level security policies and the `ra_app`
+  role ([knowledge base](../docs/knowledge-base.md)). Run it as the database owner; safe to re-run.
+
 Planned layout:
 
 ```
 infra/
+├── db/            SQL applied to Postgres (Neon), in order
 └── terraform/
     ├── modules/   network, ecs-service, worker, queue, secrets, database, observability
     └── envs/      dev, prod (remote state with locking)

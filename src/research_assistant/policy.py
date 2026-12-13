@@ -148,6 +148,20 @@ class Policy:
             via=via,
         )
 
+    def lineage(self, role: str) -> tuple[str, ...]:
+        """The role and every role it inherits, nearest first: admin -> (admin, approver, ...).
+
+        A document limited to `analyst` is readable by approvers and admins too, because they
+        inherit everything an analyst has (step 4 knowledge base).
+        """
+        self.permissions_for(role)  # unknown role: AccessDeniedError
+        chain: list[str] = []
+        current: str | None = role
+        while current is not None:
+            chain.append(current)
+            current = self.spec.roles[current].inherits
+        return tuple(chain)
+
     def tool_permission(self, tool: str) -> str | None:
         """The permission a tool needs, or None when the tool is not listed (deny)."""
         return self.spec.tools.get(tool)

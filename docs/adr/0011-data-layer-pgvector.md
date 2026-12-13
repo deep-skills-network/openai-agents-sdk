@@ -23,6 +23,28 @@ in-memory or file based.
   pgvector iterative index scans so filtered queries still return enough results.
 - **Chats:** the Agents SDK `SQLAlchemySession` (`openai-agents[sqlalchemy]` with `asyncpg`) keyed
   by `user_id` and conversation id, plus a `conversations` table for titles and soft delete.
+  (Step 4b; revisit the driver choice there, see below.)
+
+## Implementation notes (step 4a, knowledge base)
+
+- `src/research_assistant/knowledge.py`, schema `infra/db/001_knowledge.sql`, guide
+  `docs/knowledge-base.md`.
+- **Scope:** `tenant_id` is the Clerk organization id, or `default` for users with no
+  organization. `app.roles` holds the caller's role and every role it inherits
+  (`Policy.lineage`), so a document limited to approvers is readable by admins.
+- **Policies:** one SQL function `kb_can_read` for `SELECT` and `DELETE`; `INSERT` also needs
+  `app.can_ingest = 'on'` (from `kb:ingest`), the caller's tenant and a level at or below the
+  caller's clearance. The primary key is `(tenant_id, chunk_id)`, so two tenants can use the same
+  document id without one learning about the other through a key clash.
+- **App role:** `ra_app` owns nothing and has no `BYPASSRLS`; `FORCE ROW LEVEL SECURITY` is on as
+  well. The store checks its own role at start-up and refuses a superuser, a `BYPASSRLS` role or
+  the owner.
+- **Driver:** psycopg 3, synchronous, in a worker thread. The async driver needs a selector event
+  loop, which uvicorn does not use on Windows, and several learners run Windows.
+- **Embeddings:** a free hashing embedder (256 dimensions) so tests are exact and offline. A
+  real embedding model changes only `embed()` and the column width.
+- **No database needed to learn it:** without `RA_DATABASE_URL`, an in-memory store applies the
+  same rule in Python, seeded from `fixtures/kb/`. Both stores run the same tests.
 
 ## Consequences
 
@@ -40,8 +62,11 @@ Free on Neon's free plan at course scale. A paid plan is needed only for always-
 
 ## Verification
 
-Tests that run the same query as each role and assert which document ids come back, and a test
-that a missing `SET LOCAL` returns nothing rather than everything.
+`tests/test_knowledge.py` runs the same expectations against the in-memory store everywhere and
+against Postgres in CI's `postgres` job (a `pgvector/pgvector` container): every role and tenant
+finds exactly its documents, filtering happens before ranking, a missing scope returns nothing
+rather than everything, the body cannot set the scope, and a role that would bypass row-level
+security is refused.
 
 ---
 

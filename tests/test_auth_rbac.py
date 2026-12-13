@@ -283,6 +283,17 @@ ROUTE_CALLS = {
         {"query": "Compare agent frameworks for production", "workflow": "chain"},
     ),
     "GET /api/runs/{run_id}": ("get", "/api/runs/no-such-run", None),
+    "POST /api/kb/search": ("post", "/api/kb/search", {"query": "agent frameworks"}),
+    "POST /api/kb/documents": (
+        "post",
+        "/api/kb/documents",
+        {
+            "doc_id": "route-check",
+            "title": "Route check",
+            "body": "Matrix.",
+            "access_level": "public",
+        },
+    ),
 }
 
 
