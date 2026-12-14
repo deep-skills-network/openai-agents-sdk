@@ -131,6 +131,9 @@ class Settings(BaseSettings):
     # an in-memory knowledge base seeded from fixtures/kb, so nothing else is needed.
     # Must connect as the app role (ra_app), never the owner: start-up refuses otherwise.
     database_url: SecretStr | None = None
+    # Saved chats (docs/saved-chats.md) use the same database, or memory when it is unset.
+    # A deleted chat is hidden at once and removed for good by `chats purge` after this.
+    chat_retention_days: int = Field(default=90, ge=1)
 
     # ------------------------------------------------------------- delivery
     delivery_dir: str = ".data/outbox"

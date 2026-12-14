@@ -5,6 +5,7 @@ uv run research-assistant workflows
 uv run research-assistant serve
 uv run research-assistant kb search "release approval checklist" --role analyst
 uv run research-assistant kb seed     # writes fixtures/kb to Postgres (needs RA_DATABASE_URL)
+uv run research-assistant chats purge # removes deleted chats past retention (needs RA_DATABASE_URL)
 """
 
 from __future__ import annotations
@@ -70,6 +71,24 @@ async def _kb(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _chats_purge(days: int | None) -> int:
+    from research_assistant.chats import PostgresChatStore
+
+    settings = get_settings()
+    if settings.database_url is None:
+        print(
+            "Set RA_DATABASE_URL first; without it chats live in memory and vanish on restart.",
+            file=sys.stderr,
+        )
+        return 1
+    store = PostgresChatStore(settings.database_url.get_secret_value())
+    await store.verify()
+    retention = days if days is not None else settings.chat_retention_days
+    count = await store.purge(retention)
+    print(f"Purged {count} deleted chats older than {retention} days.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="research-assistant")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -96,9 +115,20 @@ def main(argv: list[str] | None = None) -> int:
     kb_search.add_argument("-k", type=int, default=5)
     kb_sub.add_parser("seed", help="Write fixtures/kb to Postgres (RA_DATABASE_URL)")
 
+    chats = sub.add_parser("chats", help="Saved chats: purge deleted chats past retention")
+    chats_sub = chats.add_subparsers(dest="chats_command", required=True)
+    purge = chats_sub.add_parser("purge", help="Remove deleted chats (RA_DATABASE_URL)")
+    purge.add_argument(
+        "--days", type=int, default=None, help="Retention in days (default RA_CHAT_RETENTION_DAYS)"
+    )
+
     args = parser.parse_args(argv)
     if args.command == "kb":
         return asyncio.run(_kb(args))
+    if args.command == "chats":
+        if args.days is not None and args.days < 1:
+            parser.error("--days must be at least 1")
+        return asyncio.run(_chats_purge(args.days))
     if args.command == "ask":
         return asyncio.run(_ask(args.query, args.workflow, args.faults, args.metrics))
     if args.command == "workflows":

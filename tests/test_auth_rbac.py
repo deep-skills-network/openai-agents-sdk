@@ -275,6 +275,8 @@ def test_me_shows_role_and_permissions(api_client: TestClient) -> None:
     assert "source:web" in me["permissions"] and "report:approve" not in me["permissions"]
 
 
+NO_SUCH_CHAT = "00000000-0000-4000-8000-000000000000"
+
 ROUTE_CALLS = {
     "GET /api/me": ("get", "/api/me", None),
     "POST /api/research": (
@@ -293,6 +295,18 @@ ROUTE_CALLS = {
             "body": "Matrix.",
             "access_level": "public",
         },
+    ),
+    # A random chat id: roles allowed through get 404 "Chat not found.", the rest 403.
+    "GET /api/chats": ("get", "/api/chats", None),
+    "POST /api/chats": ("post", "/api/chats", {"title": "Route check"}),
+    "GET /api/chats/export": ("get", "/api/chats/export", None),
+    "GET /api/chats/{chat_id}": ("get", f"/api/chats/{NO_SUCH_CHAT}", None),
+    "PATCH /api/chats/{chat_id}": ("patch", f"/api/chats/{NO_SUCH_CHAT}", {"title": "Renamed"}),
+    "DELETE /api/chats/{chat_id}": ("delete", f"/api/chats/{NO_SUCH_CHAT}", None),
+    "POST /api/chats/{chat_id}/messages": (
+        "post",
+        f"/api/chats/{NO_SUCH_CHAT}/messages",
+        {"query": "Compare agent frameworks for production", "workflow": "chain"},
     ),
 }
 

@@ -155,6 +155,8 @@ not include this model. Check current pricing before you run anything.
 - [Knowledge base filtered by access](docs/knowledge-base.md): tenant, access level and role
   applied before ranking; Postgres + pgvector with row-level security, or in memory with no
   database
+- [Saved chats per user](docs/saved-chats.md): list, rename, delete and export your own chats;
+  someone else's chat is a `404`, and row-level security isolates users in the database too
 - Eval gate in CI on dev and held-out datasets, plus a [red-team gate](docs/red-team.md);
   manual bounded **live** eval workflow
 - Structured logs with run ids, local span timing, optional OpenTelemetry export
@@ -162,7 +164,7 @@ not include this model. Check current pricing before you run anything.
 - [Architecture](docs/architecture.md), [ADRs](docs/adr/), [threat model](docs/threat-model.md),
   [security scanning](docs/security-scanning.md), [red-team gate](docs/red-team.md),
   [sign-in and roles](docs/auth-rbac.md), [sign-in screen](docs/sign-in-ui.md),
-  [knowledge base](docs/knowledge-base.md),
+  [knowledge base](docs/knowledge-base.md), [saved chats](docs/saved-chats.md),
   [design review](docs/design-review.md),
   [SLOs](docs/slos.md), [runbook](docs/runbook.md)
 
@@ -173,10 +175,12 @@ src/research_assistant/   the application (reference solution)
   workflows/              the six patterns
   tools/                  free sources, safe fetch, evidence, delivery
   knowledge.py            knowledge base filtered by tenant, access level and role
+  chats.py                saved chats per user (memory or Postgres)
+  db.py                   shared Postgres helpers (connect, SET LOCAL, app role check)
   fixtures/kb/            made-up seed documents with access metadata
   llm/                    model factory: OpenAI, Ollama, cassette replay, scripted test double
 policy/                   rbac.yaml: roles, permissions, tools and routes (reviewed like code)
-infra/db/                 Postgres schema with row-level security (knowledge base)
+infra/db/                 Postgres schema with row-level security (knowledge base, chats)
 modules/                  self-paced course: labs, exercises, quizzes, case studies
 evals/                    datasets, evaluators, thresholds, runner
 tests/                    deterministic unit, integration, cassette and API tests

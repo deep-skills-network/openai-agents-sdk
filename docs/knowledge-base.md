@@ -5,8 +5,8 @@ comes from the verified sign-in token and `policy/rbac.yaml`, never from the req
 model, and it runs before ranking. Design: [ADR-0011](adr/0011-data-layer-pgvector.md). Roles:
 [sign-in and roles](auth-rbac.md). Threat: T11 in the [threat model](threat-model.md).
 
-This is plan step 4a. Saved chats per user (step 4b) and a knowledge base tool for the agents
-come next.
+This is plan step 4a. [Saved chats per user](saved-chats.md) (step 4b) use the same pattern; a
+knowledge base tool for the agents comes next.
 
 ## How it works
 
@@ -114,8 +114,8 @@ plus the two database-only checks. It never connects to Neon.
 
 ## Not covered yet
 
-- Saved chats per user (step 4b) and an agent tool that searches the knowledge base, with
-  indirect prompt injection cases for retrieved text (step 5 red-team cases F1 to F5).
+- An agent tool that searches the knowledge base, with indirect prompt injection cases for
+  retrieved text (step 5 red-team cases F1 to F5).
 - A connection pool (step 8). Each query opens a connection; Neon's pooled host keeps that cheap.
 - Deleting documents through the API, and an audit row for each search (`audit:read`).
 

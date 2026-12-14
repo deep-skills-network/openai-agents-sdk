@@ -15,9 +15,9 @@ access_levels: [public, internal, confidential]
 # Every permission the code may check. A typo anywhere else in this file fails at load.
 permissions:
   kb:search: Search the knowledge base, filtered by tenant, access level and role
-  chats:read:own: Read your own saved runs and chats
+  chats:read:own: Read your own saved runs and chats, and export them
   research:run: Start a research run (offline scripted runs only without model:live)
-  chats:write:own: Save chats (step 4)
+  chats:write:own: Create, rename and delete your own saved chats
   model:live: Run with a live, paid model
   source:web: Let agents search the general web
   read_page: Let agents open and read a web page
@@ -61,7 +61,7 @@ tools:
   write_report: research:run
   deliver_report: report:approve
 
-# Every protected API route and the permission it needs. tests/test_rbac.py calls each
+# Every protected API route and the permission it needs. tests/test_auth_rbac.py calls each
 # route with a token for each role, so this table and api.py cannot drift apart.
 # null means "any signed-in user".
 routes:
@@ -70,3 +70,11 @@ routes:
   GET /api/runs/{run_id}: chats:read:own
   POST /api/kb/search: kb:search
   POST /api/kb/documents: kb:ingest
+  GET /api/chats: chats:read:own
+  POST /api/chats: chats:write:own
+  GET /api/chats/export: chats:read:own
+  GET /api/chats/{chat_id}: chats:read:own
+  PATCH /api/chats/{chat_id}: chats:write:own
+  DELETE /api/chats/{chat_id}: chats:write:own
+  # Also needs chats:write:own, checked in the route (every role with research:run has it).
+  POST /api/chats/{chat_id}/messages: research:run

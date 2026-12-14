@@ -42,6 +42,34 @@ class KbSearchRequest(BaseModel):
     k: int = Field(default=5, ge=1, le=10)
 
 
+class ChatCreateRequest(BaseModel):
+    """POST /api/chats. The owner comes from the token; `extra="forbid"` makes an attempt to
+    send `user_id` or `tenant_id` a 422."""
+
+    model_config = ConfigDict(extra="forbid")
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class ChatRenameRequest(BaseModel):
+    """PATCH /api/chats/{chat_id}."""
+
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=1, max_length=200)
+
+
+class ChatMessageRequest(BaseModel):
+    """POST /api/chats/{chat_id}/messages: ask a question inside a saved chat."""
+
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=8, max_length=500)
+    workflow: str = "chain"
+
+    @field_validator("query")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        return " ".join(v.split())
+
+
 class KbDocumentRequest(BaseModel):
     """POST /api/kb/documents. The tenant and owner come from the token, not from here, and
     `extra="forbid"` turns an attempt to send them into a 422."""

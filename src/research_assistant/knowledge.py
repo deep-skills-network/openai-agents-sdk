@@ -30,6 +30,7 @@ from typing import Any, Protocol
 
 import yaml
 
+from research_assistant import db
 from research_assistant.policy import Policy, Principal
 
 EMBED_DIM = 256
@@ -338,39 +339,27 @@ class PostgresKnowledgeStore:
         self.policy = policy
 
     def _connect(self) -> Any:
-        import psycopg
-
-        return psycopg.connect(self.dsn, connect_timeout=10)
+        return db.connect(self.dsn)
 
     @staticmethod
     def _set_scope(cur: Any, scope: AccessScope) -> None:
         # set_config(name, value, true) is SET LOCAL: it ends with the transaction, so a
         # pooled connection can never carry one user's scope into another user's query.
-        for name, value in (
-            ("app.tenant_id", scope.tenant_id),
-            ("app.clearance", str(scope.clearance)),
-            ("app.roles", ",".join(scope.roles)),
-            ("app.can_ingest", "on" if scope.can_ingest else "off"),
-        ):
-            cur.execute("SELECT set_config(%s, %s, true)", (name, value))
+        db.set_local(
+            cur,
+            (
+                ("app.tenant_id", scope.tenant_id),
+                ("app.clearance", str(scope.clearance)),
+                ("app.roles", ",".join(scope.roles)),
+                ("app.can_ingest", "on" if scope.can_ingest else "off"),
+            ),
+        )
 
     def _verify(self) -> None:
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(
-                "SELECT c.oid IS NOT NULL, r.rolsuper, r.rolbypassrls,"
-                " c.oid IS NOT NULL AND pg_has_role(current_user, c.relowner, 'MEMBER')"
-                " FROM pg_roles r LEFT JOIN pg_class c ON c.oid = to_regclass('kb_chunks')"
-                " WHERE r.rolname = current_user"
-            )
-            row = cur.fetchone()
-        if row is None or not row[0]:
-            raise KnowledgeError("table kb_chunks not found: run infra/db/001_knowledge.sql")
-        _, superuser, bypass, owner = row
-        if superuser or bypass or owner:
-            raise KnowledgeError(
-                "RA_DATABASE_URL must use the app role (ra_app): this role is a superuser, "
-                "has BYPASSRLS or owns kb_chunks, so row-level security would not apply"
-            )
+        try:
+            db.check_app_role(self.dsn, "kb_chunks", "infra/db/001_knowledge.sql")
+        except db.DatabaseRoleError as exc:
+            raise KnowledgeError(str(exc)) from None
 
     async def verify(self) -> None:
         await asyncio.to_thread(self._verify)
