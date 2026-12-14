@@ -152,6 +152,9 @@ not include this model. Check current pricing before you run anything.
 - [Sign-in and roles](docs/auth-rbac.md): session tokens verified locally, five roles in a
   reviewed `policy/rbac.yaml`, checked at the API, agent build and tool call; a
   [Next.js sign-in screen](docs/sign-in-ui.md) with Clerk's free plan
+- [Knowledge base filtered by access](docs/knowledge-base.md): tenant, access level and role
+  applied before ranking; Postgres + pgvector with row-level security, or in memory with no
+  database
 - Eval gate in CI on dev and held-out datasets, plus a [red-team gate](docs/red-team.md);
   manual bounded **live** eval workflow
 - Structured logs with run ids, local span timing, optional OpenTelemetry export
@@ -159,6 +162,7 @@ not include this model. Check current pricing before you run anything.
 - [Architecture](docs/architecture.md), [ADRs](docs/adr/), [threat model](docs/threat-model.md),
   [security scanning](docs/security-scanning.md), [red-team gate](docs/red-team.md),
   [sign-in and roles](docs/auth-rbac.md), [sign-in screen](docs/sign-in-ui.md),
+  [knowledge base](docs/knowledge-base.md),
   [design review](docs/design-review.md),
   [SLOs](docs/slos.md), [runbook](docs/runbook.md)
 
@@ -168,8 +172,11 @@ not include this model. Check current pricing before you run anything.
 src/research_assistant/   the application (reference solution)
   workflows/              the six patterns
   tools/                  free sources, safe fetch, evidence, delivery
+  knowledge.py            knowledge base filtered by tenant, access level and role
+  fixtures/kb/            made-up seed documents with access metadata
   llm/                    model factory: OpenAI, Ollama, cassette replay, scripted test double
 policy/                   rbac.yaml: roles, permissions, tools and routes (reviewed like code)
+infra/db/                 Postgres schema with row-level security (knowledge base)
 modules/                  self-paced course: labs, exercises, quizzes, case studies
 evals/                    datasets, evaluators, thresholds, runner
 tests/                    deterministic unit, integration, cassette and API tests

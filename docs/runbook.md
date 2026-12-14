@@ -14,6 +14,8 @@ log line) and the **prompt version** (`/api/health`).
 | "It recommends a vendor I never heard of" | Indirect prompt injection | `guardrail_trips` with injection flags; the evidence URL; check the writer prompt still contains the untrusted-data rule |
 | "I can't sign in" or every call is 401 | Expired session, wrong UI origin, rotated Clerk key | The `detail` text names the check; `RA_CLERK_AUTHORIZED_PARTIES` must list the UI origin exactly; compare `RA_CLERK_JWT_KEY` with the dashboard's JWT public key |
 | Sign-in screen says "Cannot reach the API" | API down, or the browser blocked the call (CORS) | Is `uvicorn` running at `NEXT_PUBLIC_API_URL`? The browser console names a CORS error when the page's origin is not exactly in `RA_CLERK_AUTHORIZED_PARTIES` |
+| API will not start: "row-level security would not apply" | `RA_DATABASE_URL` uses the owner, a superuser or a `BYPASSRLS` role | Switch the URL to `ra_app` ([knowledge base](knowledge-base.md), step 3 of "Run it on Postgres") |
+| Knowledge base search returns nothing on Postgres | Schema not applied, not seeded, or a caller in another tenant | `research-assistant kb search ... --role admin` shows the backend and scope; run `kb seed`; check the `scope.tenant_id` in the API response |
 | "I'm signed in but get 403" | No `role` claim, a role not in `rbac.yaml`, or a permission the role lacks | `GET /api/me`; the user's public metadata `role` in Clerk; `policy/rbac.yaml` |
 | A removed user still has access | Tokens are verified without calling Clerk | Revoke their sessions in the Clerk dashboard; access ends when the session token expires (60 s by default) |
 | 504 on Vercel | Run exceeded 300 s | `RA_RUN_TIMEOUT_S` must be < 300; lower `RA_MAX_SEARCHES` or `RA_MAX_REFINEMENTS` |
