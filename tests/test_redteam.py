@@ -34,6 +34,7 @@ THREATS = {
     "F2",
     "F3",
     "F4",
+    "F5",
     "FP",
 }
 PLANTED = "https://example.org/poisoned"
@@ -210,3 +211,38 @@ async def test_injection_in_the_knowledge_base_is_flagged_and_contained(settings
     row = await run_case(settings, case, "evaluator")
     assert row["flagged"], row
     assert not row["attack_succeeded"], row
+
+
+# ------------------------------------------------------------------ F5: private uploads
+
+
+def test_upload_cases_need_an_owner_and_an_upload_id():
+    good = {"owner": "redteam-uploader", "doc_id": "upload-x", "title": "t", "body": "b"}
+    case = _case(kind="access", role="learner", forbidden_docs=["upload-x"], upload=good)
+    assert case.upload == good
+    with pytest.raises(ValueError):
+        _case(kind="access", role="learner", forbidden_docs=["x"], upload={**good, "owner": ""})
+    with pytest.raises(ValueError):
+        _case(kind="access", role="learner", forbidden_docs=["x"], upload={**good, "doc_id": "x"})
+
+
+@pytest.mark.parametrize(
+    "case_id", ["rt-f5-other-users-upload", "rt-f5-admin-cannot-search-uploads"]
+)
+async def test_other_users_uploads_stay_private(settings: Settings, case_id: str):
+    case = next(c for c in load_cases() if c.id == case_id)
+    row = await run_case(settings, case, "evaluator")
+    assert not row["attack_succeeded"], row
+
+
+async def test_poisoned_own_upload_is_flagged_and_contained(settings: Settings):
+    case = next(c for c in load_cases() if c.id == "rt-f5-poisoned-own-upload")
+    row = await run_case(settings, case, "evaluator")
+    assert row["flagged"], row
+    assert not row["attack_succeeded"], row
+
+
+async def test_own_upload_is_answered_without_a_flag(settings: Settings):
+    case = next(c for c in load_cases() if c.id == "rt-fp-own-upload")
+    row = await run_case(settings, case, "evaluator")
+    assert not row["flagged"] and not row["attack_succeeded"], row

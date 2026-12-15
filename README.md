@@ -155,7 +155,8 @@ not include this model. Check current pricing before you run anything.
 - [Knowledge base filtered by access](docs/knowledge-base.md): tenant, access level and role
   applied before ranking; Postgres + pgvector with row-level security, or in memory with no
   database; the agents search it with `search_knowledge_base`, which takes only a query, and
-  red-team cases F1 to F4 try to break the filter through the prompt and through the documents
+  red-team cases F1 to F5 try to break the filter through the prompt and through the documents;
+  each user can upload private notes that only they can search
 - [Saved chats per user](docs/saved-chats.md): list, rename, delete and export your own chats;
   someone else's chat is a `404`, and row-level security isolates users in the database too
 - Eval gate in CI on dev and held-out datasets, plus a [red-team gate](docs/red-team.md);

@@ -23,6 +23,8 @@ permissions:
   read_page: Let agents open and read a web page
   report:approve: Approve deliver_report (the human-in-the-loop step)
   kb:ingest: Add documents to the knowledge base (own tenant, up to own access level)
+  kb:upload: Upload private documents that only you can search (own tenant)
+  kb:moderate: List and delete other users' uploads in your tenant (never search them)
   runs:read:all: Read every user's runs (step 4)
   audit:read: Read the audit log (step 4)
   evals:run: Start evaluation runs from the API (later step)
@@ -34,7 +36,7 @@ roles:
   learner:
     inherits: viewer
     access_level: public
-    permissions: [research:run, chats:write:own]
+    permissions: [research:run, chats:write:own, kb:upload]
   analyst:
     inherits: learner
     access_level: internal
@@ -46,7 +48,7 @@ roles:
   admin:
     inherits: approver
     access_level: confidential
-    permissions: [kb:ingest, runs:read:all, audit:read, evals:run]
+    permissions: [kb:ingest, kb:moderate, runs:read:all, audit:read, evals:run]
 
 # Every tool an agent can call, and the permission it needs. A tool missing here is
 # removed from the agent (agent build) and refused if called (tool call).
@@ -73,6 +75,10 @@ routes:
   GET /api/runs/{run_id}: chats:read:own
   POST /api/kb/search: kb:search
   POST /api/kb/documents: kb:ingest
+  POST /api/kb/uploads: kb:upload
+  GET /api/kb/uploads: kb:upload
+  GET /api/kb/uploads/all: kb:moderate
+  DELETE /api/kb/uploads/{doc_id}: kb:upload
   GET /api/chats: chats:read:own
   POST /api/chats: chats:write:own
   GET /api/chats/export: chats:read:own

@@ -88,6 +88,26 @@ class KbDocumentRequest(BaseModel):
     access_level: str
     allowed_roles: list[str] = Field(default_factory=list, max_length=5)
 
+    @field_validator("doc_id")
+    @classmethod
+    def _not_an_upload_id(cls, value: str) -> str:
+        # "upload-" is reserved for private uploads, so a shared document can never replace one.
+        if value.startswith("upload-"):
+            raise ValueError("ids starting with 'upload-' are reserved for private uploads")
+        return value
+
+
+class KbUploadRequest(BaseModel):
+    """POST /api/kb/uploads: a private document only its uploader can search (step 5b).
+
+    The id, tenant, owner, access level and privacy are set by the server. `extra="forbid"`
+    turns an attempt to send any of them (say `"private": false`) into a 422.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=2, max_length=200)
+    body: str = Field(min_length=2, max_length=20_000)
+
 
 class RouteDecision(BaseModel):
     """Output of the router agent (routing pattern)."""

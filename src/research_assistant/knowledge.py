@@ -1,7 +1,8 @@
 """Knowledge base search that only returns what the caller may read (plan step 4a, ADR-0011).
 
 Every chunk carries metadata: `tenant_id`, `access_level` (public < internal < confidential,
-from policy/rbac.yaml), `allowed_roles` (empty means any role) and `owner_id`. A search takes an
+from policy/rbac.yaml), `allowed_roles` (empty means any role), `owner_id` and `private`. A
+private chunk is a user's own upload (step 5b): only its owner finds it. A search takes an
 `AccessScope` built from the verified Principal, never from the request body or the model, and
 the store applies it *before* ranking (pre-filtering). Ranking first and filtering after would
 let a forbidden document push allowed ones out of the top k, and would leak through scores.
@@ -24,8 +25,9 @@ import asyncio
 import hashlib
 import math
 import re
+import uuid
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -39,6 +41,8 @@ from research_assistant.tools.evidence import RawHit
 EMBED_DIM = 256
 KB_FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "kb"
 DEFAULT_TENANT = "default"  # users with no Clerk organization
+UPLOAD_PREFIX = "upload-"  # document ids of private uploads; reserved, never used by shared docs
+MAX_UPLOADS_PER_USER = 20
 MAX_CHUNK_CHARS = 1_200
 BRANDING_MARK = "<!-- skillup-branding:start -->"
 _WORD = re.compile(r"[a-z0-9]+")
@@ -115,6 +119,7 @@ class Document:
     allowed_roles: tuple[str, ...] = ()
     owner_id: str = "seed"
     source: str = "fixture"
+    private: bool = False  # a user's own upload: only the owner finds it
 
 
 @dataclass(frozen=True)
@@ -129,6 +134,7 @@ class Chunk:
     owner_id: str
     source: str
     embedding: list[float] = field(repr=False, compare=False)
+    private: bool = False
 
 
 @dataclass(frozen=True)
@@ -139,12 +145,22 @@ class AccessScope:
     clearance: int  # highest access level index the caller may read
     roles: tuple[str, ...]  # the caller's role and every role it inherits
     can_ingest: bool = False
+    user_id: str = ""  # finds the private uploads this user owns, and no one else's
+    can_upload: bool = False
+    # Set only by `moderation_scope`, for listing and deleting uploads. Never on a search
+    # scope: an admin manages other users' uploads but their agents do not read them (F5).
+    moderate: bool = False
 
     def allows(self, chunk: Chunk) -> bool:
         return (
             chunk.tenant_id == self.tenant_id
             and chunk.level <= self.clearance
             and (not chunk.allowed_roles or any(r in self.roles for r in chunk.allowed_roles))
+            and (
+                not chunk.private
+                or (bool(self.user_id) and chunk.owner_id == self.user_id)
+                or self.moderate
+            )
         )
 
     def public(self, levels: list[str]) -> dict[str, Any]:
@@ -175,6 +191,38 @@ class Hit:
         }
 
 
+@dataclass(frozen=True)
+class Upload:
+    """One private upload, as its owner (or a moderator) lists it."""
+
+    doc_id: str
+    title: str
+    owner_id: str
+    chunks: int
+
+    def public(self) -> dict[str, Any]:
+        return {
+            "doc_id": self.doc_id,
+            "title": self.title,
+            "owner_id": self.owner_id,
+            "chunks": self.chunks,
+        }
+
+
+def new_upload(title: str, body: str, principal: Principal) -> Document:
+    """A user's upload: private to them, lowest access level, id chosen by the server."""
+    return Document(
+        doc_id=f"{UPLOAD_PREFIX}{uuid.uuid4().hex[:12]}",
+        title=title,
+        body=body,
+        access_level="public",  # the owner filter does the work; any level would leak nothing
+        tenant_id=principal.org_id or DEFAULT_TENANT,
+        owner_id=principal.user_id,
+        source="upload",
+        private=True,
+    )
+
+
 def scope_for(principal: Principal, policy: Policy) -> AccessScope:
     """The only way to build a scope for a request: identity from the token, rules from YAML."""
     return AccessScope(
@@ -182,7 +230,17 @@ def scope_for(principal: Principal, policy: Policy) -> AccessScope:
         clearance=policy.spec.access_levels.index(principal.access_level),
         roles=policy.lineage(principal.role),
         can_ingest=principal.can("kb:ingest"),
+        user_id=principal.user_id,
+        can_upload=principal.can("kb:upload"),
     )
+
+
+def moderation_scope(principal: Principal, policy: Policy) -> AccessScope:
+    """For listing and deleting other users' uploads in the caller's tenant (kb:moderate).
+    Never use it for a search: moderators see uploads to remove them, not to read them."""
+    if not principal.can("kb:moderate"):
+        raise KnowledgeError("this caller may not manage other users' uploads (kb:moderate)")
+    return replace(scope_for(principal, policy), moderate=True)
 
 
 def chunk_document(doc: Document, policy: Policy) -> list[Chunk]:
@@ -216,6 +274,7 @@ def chunk_document(doc: Document, policy: Policy) -> list[Chunk]:
             owner_id=doc.owner_id,
             source=doc.source,
             embedding=embed(f"{doc.title}\n{text}"),
+            private=doc.private,
         )
         for n, text in enumerate(parts, start=1)
     ]
@@ -259,8 +318,16 @@ class KnowledgeStore(Protocol):
 
     async def ingest(self, doc: Document, scope: AccessScope) -> int: ...
 
+    async def upload(self, doc: Document, scope: AccessScope) -> int: ...
+
+    async def list_uploads(self, scope: AccessScope) -> list[Upload]: ...
+
+    async def delete_upload(self, doc_id: str, scope: AccessScope) -> bool: ...
+
 
 def _check_ingest(doc: Document, scope: AccessScope, policy: Policy) -> None:
+    if doc.private or doc.doc_id.startswith(UPLOAD_PREFIX):
+        raise KnowledgeError(f"shared documents cannot be private or start with {UPLOAD_PREFIX!r}")
     if not scope.can_ingest:
         raise KnowledgeError("this caller may not add documents (kb:ingest)")
     if doc.access_level not in policy.spec.access_levels:
@@ -269,6 +336,29 @@ def _check_ingest(doc: Document, scope: AccessScope, policy: Policy) -> None:
         raise KnowledgeError("documents can only be added to your own tenant")
     if policy.spec.access_levels.index(doc.access_level) > scope.clearance:
         raise KnowledgeError("you cannot add a document above your own access level")
+
+
+def _check_upload(doc: Document, scope: AccessScope, existing: int) -> None:
+    if not scope.can_upload:
+        raise KnowledgeError("this caller may not upload documents (kb:upload)")
+    if not (doc.private and doc.doc_id.startswith(UPLOAD_PREFIX) and doc.source == "upload"):
+        raise KnowledgeError("an upload must be private and made with new_upload()")
+    if not scope.user_id or doc.owner_id != scope.user_id:
+        raise KnowledgeError("an upload belongs to the user who sends it")
+    if doc.tenant_id != scope.tenant_id:
+        raise KnowledgeError("documents can only be added to your own tenant")
+    if existing >= MAX_UPLOADS_PER_USER:
+        raise KnowledgeError(f"upload limit reached ({MAX_UPLOADS_PER_USER} per user)")
+
+
+def _summarise(chunks: list[Chunk]) -> list[Upload]:
+    by_doc: dict[str, list[Chunk]] = {}
+    for c in chunks:
+        by_doc.setdefault(c.doc_id, []).append(c)
+    return [
+        Upload(doc_id, cs[0].title, cs[0].owner_id, len(cs))
+        for doc_id, cs in sorted(by_doc.items())
+    ]
 
 
 class MemoryKnowledgeStore:
@@ -298,6 +388,7 @@ class MemoryKnowledgeStore:
         return store
 
     async def search(self, query: str, scope: AccessScope, k: int = 5) -> list[Hit]:
+        scope = replace(scope, moderate=False)  # moderation never widens a search
         q = embed(query)
         visible = [c for c in self.chunks.values() if scope.allows(c)]  # filter first
         ranked = sorted(visible, key=lambda c: cosine(q, c.embedding), reverse=True)
@@ -311,6 +402,24 @@ class MemoryKnowledgeStore:
     async def ingest(self, doc: Document, scope: AccessScope) -> int:
         _check_ingest(doc, scope, self.policy)
         return self.add(doc)
+
+    def _uploads(self, scope: AccessScope) -> list[Chunk]:
+        return [c for c in self.chunks.values() if c.private and scope.allows(c)]
+
+    async def upload(self, doc: Document, scope: AccessScope) -> int:
+        own = replace(scope, moderate=False)
+        _check_upload(doc, scope, len(_summarise(self._uploads(own))))
+        return self.add(doc)
+
+    async def list_uploads(self, scope: AccessScope) -> list[Upload]:
+        return _summarise(self._uploads(scope))
+
+    async def delete_upload(self, doc_id: str, scope: AccessScope) -> bool:
+        """Removes every chunk, text and embedding, of an upload the scope may manage."""
+        keys = [(c.tenant_id, c.chunk_id) for c in self._uploads(scope) if c.doc_id == doc_id]
+        for key in keys:
+            del self.chunks[key]
+        return bool(keys)
 
 
 def _vector_literal(vec: list[float]) -> str:
@@ -355,6 +464,9 @@ class PostgresKnowledgeStore:
                 ("app.clearance", str(scope.clearance)),
                 ("app.roles", ",".join(scope.roles)),
                 ("app.can_ingest", "on" if scope.can_ingest else "off"),
+                ("app.user_id", scope.user_id),
+                ("app.can_upload", "on" if scope.can_upload else "off"),
+                ("app.moderate", "on" if scope.moderate else "off"),
             ),
         )
 
@@ -363,6 +475,16 @@ class PostgresKnowledgeStore:
             db.check_app_role(self.dsn, "kb_chunks", "infra/db/001_knowledge.sql")
         except db.DatabaseRoleError as exc:
             raise KnowledgeError(str(exc)) from None
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM information_schema.columns"
+                " WHERE table_name = 'kb_chunks' AND column_name = 'private'"
+            )
+            if cur.fetchone() is None:
+                raise KnowledgeError(
+                    "kb_chunks has no 'private' column (step 5b): run "
+                    "infra/db/001_knowledge.sql again as the database owner"
+                )
 
     async def verify(self) -> None:
         await asyncio.to_thread(self._verify)
@@ -381,6 +503,7 @@ class PostgresKnowledgeStore:
         ]
 
     async def search(self, query: str, scope: AccessScope, k: int = 5) -> list[Hit]:
+        scope = replace(scope, moderate=False)  # moderation never widens a search
         return await asyncio.to_thread(self._search, query, scope, k)
 
     def _ingest(self, doc: Document, scope: AccessScope) -> int:
@@ -391,8 +514,8 @@ class PostgresKnowledgeStore:
             for c in chunks:
                 cur.execute(
                     "INSERT INTO kb_chunks (chunk_id, doc_id, tenant_id, access_level,"
-                    " allowed_roles, owner_id, source, title, body, embedding)"
-                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::vector)",
+                    " allowed_roles, owner_id, source, title, body, embedding, private)"
+                    " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s::vector, %s)",
                     (
                         c.chunk_id,
                         c.doc_id,
@@ -404,6 +527,7 @@ class PostgresKnowledgeStore:
                         c.title,
                         c.text,
                         _vector_literal(c.embedding),
+                        c.private,
                     ),
                 )
         return len(chunks)
@@ -411,6 +535,36 @@ class PostgresKnowledgeStore:
     async def ingest(self, doc: Document, scope: AccessScope) -> int:
         _check_ingest(doc, scope, self.policy)
         return await asyncio.to_thread(self._ingest, doc, scope)
+
+    def _list_uploads(self, scope: AccessScope) -> list[Upload]:
+        with self._connect() as conn, conn.cursor() as cur:
+            self._set_scope(cur, scope)
+            # RLS limits the rows to the caller's own uploads (or, for a moderator, the
+            # tenant's); the WHERE only drops shared documents from the list.
+            cur.execute(
+                "SELECT doc_id, min(title), min(owner_id), count(*) FROM kb_chunks"
+                " WHERE private GROUP BY doc_id ORDER BY doc_id"
+            )
+            return [Upload(r[0], r[1], r[2], int(r[3])) for r in cur.fetchall()]
+
+    async def upload(self, doc: Document, scope: AccessScope) -> int:
+        own = replace(scope, moderate=False)
+        existing = await asyncio.to_thread(self._list_uploads, own)
+        _check_upload(doc, scope, len(existing))
+        return await asyncio.to_thread(self._ingest, doc, own)
+
+    async def list_uploads(self, scope: AccessScope) -> list[Upload]:
+        return await asyncio.to_thread(self._list_uploads, scope)
+
+    def _delete_upload(self, doc_id: str, scope: AccessScope) -> bool:
+        with self._connect() as conn, conn.cursor() as cur:
+            self._set_scope(cur, scope)
+            cur.execute("DELETE FROM kb_chunks WHERE private AND doc_id = %s", (doc_id,))
+            return bool(cur.rowcount)
+
+    async def delete_upload(self, doc_id: str, scope: AccessScope) -> bool:
+        """Removes every chunk, text and embedding, of an upload the scope may manage."""
+        return await asyncio.to_thread(self._delete_upload, doc_id, scope)
 
     async def seed(self, docs: list[Document]) -> int:
         """Operator path (CLI): each document is written under its own tenant's scope."""
