@@ -18,6 +18,13 @@ class SourceKind(StrEnum):
     WEB = "web"
     GITHUB = "github"
     PAPERS = "papers"
+    # The organisation's own documents (step 5). Searched only within the signed-in user's
+    # scope, which comes from the verified token, never from the model (ADR-0011).
+    KB = "knowledge_base"
+
+
+# Sources on the public internet: providers, cassettes, faults and the drift check.
+EXTERNAL_SOURCES: tuple[SourceKind, ...] = (SourceKind.WEB, SourceKind.GITHUB, SourceKind.PAPERS)
 
 
 # ------------------------------------------------------------------ requests
@@ -85,7 +92,7 @@ class KbDocumentRequest(BaseModel):
 class RouteDecision(BaseModel):
     """Output of the router agent (routing pattern)."""
 
-    sources: list[SourceKind] = Field(min_length=1, max_length=3)
+    sources: list[SourceKind] = Field(min_length=1, max_length=len(SourceKind))
     in_scope: bool = Field(
         description="False if the request is not a technology research question."
     )
@@ -110,7 +117,7 @@ class ResearchPlan(BaseModel):
 class Evidence(BaseModel):
     """One retrieved item. `id` is what citations must point to."""
 
-    id: str = Field(pattern=r"^[A-Z]\d+$", description="Stable citation id, e.g. W1, G2, P3")
+    id: str = Field(pattern=r"^[A-Z]\d+$", description="Stable citation id, e.g. W1, G2, P3, K1")
     source: SourceKind
     title: str
     url: str

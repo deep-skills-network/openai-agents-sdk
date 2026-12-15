@@ -101,10 +101,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.settings = settings
     app.state.policy = get_policy(settings.rbac_policy)  # a broken policy stops start-up
     app.state.policy.permissions_for(settings.dev_role)  # and so does an unknown dev role
-    app.state.service = ResearchService(settings)
     app.state.limiter = RateLimiter(settings.rate_limit_per_minute)
     dsn = settings.database_url.get_secret_value() if settings.database_url else None
     app.state.kb = build_store(dsn, app.state.policy)
+    # One store for the API search route and the agents' search_knowledge_base tool.
+    app.state.service = ResearchService(settings, knowledge=app.state.kb)
     app.state.chats = build_chat_store(dsn)
     for store in (app.state.kb, app.state.chats):
         verify = getattr(store, "verify", None)

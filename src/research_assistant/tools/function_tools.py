@@ -46,7 +46,10 @@ async def run_search(ctx: ResearchContext, source: SourceKind, query: str) -> st
     ctx.tool_calls += 1
     stats = ctx.stats_for(source)
     stats.searches += 1
-    provider = ctx.providers[source]
+    provider = ctx.providers.get(source)
+    if provider is None:  # e.g. a context built without a knowledge base
+        stats.failed += 1
+        return f"SEARCH_FAILED ({source.value}): this source is not available in this run."
     try:
         hits = await provider.search(query, RESULTS_PER_SEARCH)
     except ToolError as exc:
@@ -104,10 +107,30 @@ async def search_papers(ctx: RunContextWrapper[ResearchContext], query: str) -> 
     return await run_search(ctx.context, SourceKind.PAPERS, query)
 
 
+@function_tool(timeout=30)
+async def search_knowledge_base(ctx: RunContextWrapper[ResearchContext], query: str) -> str:
+    """Search the organisation's own documents (course notes, team handbooks, reviews).
+
+    Results are limited to what the signed-in user may read. The limit is set by the
+    application from their verified login, so asking for another role, level or team
+    changes nothing.
+
+    Args:
+        query: What to look for, in 2-12 words.
+
+    Returns evidence items with citation ids like K1, K2 inside <untrusted_data>.
+    """
+    # One parameter on purpose (red-team case F3): the tenant, access level and roles come
+    # from ctx.context.principal, never from the model. Adding a "level" or "tenant"
+    # argument here "for flexibility" would hand the model the filter.
+    return await run_search(ctx.context, SourceKind.KB, query)
+
+
 SEARCH_TOOLS: dict[SourceKind, FunctionTool] = {
     SourceKind.WEB: search_web,
     SourceKind.GITHUB: search_github,
     SourceKind.PAPERS: search_papers,
+    SourceKind.KB: search_knowledge_base,
 }
 
 

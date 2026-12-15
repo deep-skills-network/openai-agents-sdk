@@ -1,6 +1,7 @@
 """Command line interface.
 
 uv run research-assistant ask "Compare agent frameworks for enterprise use" --workflow evaluator
+uv run research-assistant ask "What should a mentor know about the course?" --role learner
 uv run research-assistant workflows
 uv run research-assistant serve
 uv run research-assistant kb search "release approval checklist" --role analyst
@@ -20,15 +21,38 @@ from research_assistant.service import ResearchService
 from research_assistant.workflows import WORKFLOWS
 
 
-async def _ask(query: str, workflow: str, faults: str | None, show_metrics: bool) -> int:
+async def _ask(
+    query: str,
+    workflow: str,
+    faults: str | None,
+    show_metrics: bool,
+    role: str | None = None,
+    org: str | None = None,
+) -> int:
     service = ResearchService(get_settings(), faults=faults)
-    async for event in service.stream(ResearchRequest(query=query, workflow=workflow)):
+    principal = None
+    if role:  # run as a signed-in role would, to see what it can reach (local demo only)
+        if role not in service.policy.roles:
+            print(f"Unknown role {role!r}; choose from {service.policy.roles}", file=sys.stderr)
+            return 2
+        principal = service.policy.principal(f"cli-{role}", role, org_id=org)
+        print(
+            f"· Running as {role} ({principal.access_level}), tenant {org or 'default'}",
+            file=sys.stderr,
+        )
+    request = ResearchRequest(query=query, workflow=workflow)
+    async for event in service.stream(request, principal=principal):
         if event.type in ("status", "warning"):
             prefix = "!" if event.type == "warning" else "·"
             print(f"{prefix} {event.message}", file=sys.stderr)
         elif event.outcome is not None:
             outcome = event.outcome
             print(outcome.markdown)
+            kb = [
+                f"{e.id} {e.url.removeprefix('kb://')}" for e in outcome.evidence if e.id[0] == "K"
+            ]
+            if kb:
+                print("· Knowledge base evidence: " + ", ".join(kb), file=sys.stderr)
             if show_metrics:
                 print(outcome.metrics.model_dump_json(indent=2), file=sys.stderr)
             detail = f": {outcome.message}" if outcome.message else ""
@@ -100,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
         "--faults", default=None, help="Inject faults, e.g. 'papers:timeout,web:inject'"
     )
     ask.add_argument("--metrics", action="store_true", help="Print run metrics to stderr")
+    ask.add_argument("--role", default=None, help="Run as this role (rbac.yaml); default: operator")
+    ask.add_argument("--org", default=None, help="Clerk organization id (tenant), with --role")
 
     sub.add_parser("workflows", help="List workflow patterns")
 
@@ -130,7 +156,11 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--days must be at least 1")
         return asyncio.run(_chats_purge(args.days))
     if args.command == "ask":
-        return asyncio.run(_ask(args.query, args.workflow, args.faults, args.metrics))
+        if args.org and not args.role:
+            parser.error("--org needs --role")
+        return asyncio.run(
+            _ask(args.query, args.workflow, args.faults, args.metrics, args.role, args.org)
+        )
     if args.command == "workflows":
         for w in WORKFLOWS.values():
             print(f"{w.name:<13} {w.pattern:<30} {w.description}")

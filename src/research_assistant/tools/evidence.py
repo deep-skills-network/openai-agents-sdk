@@ -15,7 +15,12 @@ from dataclasses import dataclass, field
 
 from research_assistant.schemas import Evidence, SourceKind
 
-PREFIX = {SourceKind.WEB: "W", SourceKind.GITHUB: "G", SourceKind.PAPERS: "P"}
+PREFIX = {
+    SourceKind.WEB: "W",
+    SourceKind.GITHUB: "G",
+    SourceKind.PAPERS: "P",
+    SourceKind.KB: "K",
+}
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 
@@ -60,7 +65,7 @@ def neutralise(text: str) -> str:
 
 @dataclass
 class EvidenceStore:
-    """Assigns stable citation ids (W1, G1, P1, ...) and remembers every item."""
+    """Assigns stable citation ids (W1, G1, P1, K1, ...) and remembers every item."""
 
     items: dict[str, Evidence] = field(default_factory=dict)
     _counters: dict[str, int] = field(default_factory=dict)

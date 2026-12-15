@@ -127,7 +127,8 @@ Undo with `git checkout -- src policy`.
 - A deleted or banned user keeps access until their session token expires (Clerk's default is
   60 seconds), because verification makes no call to Clerk. Revoke the session in the Clerk
   dashboard to end it sooner.
-- `kb:search` and `kb:ingest` guard the knowledge base routes ([knowledge base](knowledge-base.md)).
+- `kb:search` and `kb:ingest` guard the knowledge base routes, and `kb:search` the agents'
+  `search_knowledge_base` tool ([knowledge base](knowledge-base.md)).
   `runs:read:all` and `audit:read` are in the policy but no route uses them yet.
 - Red-team case A1 (a learner asking for admin-only actions) joins the red-team gate with the
   rest of step 5.
