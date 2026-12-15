@@ -175,7 +175,9 @@ async def test_upload_rules(store: KnowledgeStore) -> None:
         await store.upload(
             new_upload("t", "b", alice), scope_for(who("bob", "learner", org), POLICY)
         )
-    shared = Document(doc_id="upload-made-up", title="t", body="b", tenant_id=org)
+    shared = Document(
+        doc_id="upload-made-up", title="t", body="b", access_level="public", tenant_id=org
+    )
     with pytest.raises(KnowledgeError, match="new_upload"):
         await store.upload(shared, scope_for(alice, POLICY))
 
@@ -194,8 +196,21 @@ async def test_shared_documents_cannot_pose_as_uploads(store: KnowledgeStore) ->
     admin = who("dana", "admin", _org())
     scope = scope_for(admin, POLICY)
     for doc in (
-        Document(doc_id="upload-fake", title="t", body="b", tenant_id=scope.tenant_id),
-        Document(doc_id="fake", title="t", body="b", tenant_id=scope.tenant_id, private=True),
+        Document(
+            doc_id="upload-fake",
+            title="t",
+            body="b",
+            access_level="public",
+            tenant_id=scope.tenant_id,
+        ),
+        Document(
+            doc_id="fake",
+            title="t",
+            body="b",
+            access_level="public",
+            tenant_id=scope.tenant_id,
+            private=True,
+        ),
     ):
         with pytest.raises(KnowledgeError, match="cannot be private"):
             await store.ingest(doc, scope)
