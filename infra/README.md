@@ -4,6 +4,8 @@ Here today:
 
 - `db/001_knowledge.sql`: the knowledge base table, row-level security policies and the `ra_app`
   role ([knowledge base](../docs/knowledge-base.md)). Run it as the database owner; safe to re-run.
+- `db/002_chats.sql`: saved chats per user, with row-level security
+  ([saved chats](../docs/saved-chats.md)). Run it after 001, as the owner; safe to re-run.
 
 Planned layout:
 

@@ -61,10 +61,12 @@ jobs:
           path: evals/reports/
 
   postgres:
-    # Knowledge base on Postgres + pgvector with row-level security (ADR-0011,
-    # docs/knowledge-base.md). The same tests as the in-memory store, plus two that only make
-    # sense against a real database: no scope means no rows, and a role that would bypass
-    # row-level security is refused at start-up. Neon (production) is never touched from CI.
+    # Knowledge base and saved chats on Postgres + pgvector with row-level security (ADR-0011,
+    # docs/knowledge-base.md, docs/saved-chats.md). The same tests as the in-memory stores, plus
+    # checks that only make sense against a real database: no scope means no rows, raw SQL
+    # cannot reach another user's chat, purge removes only old deleted chats, and a role that
+    # would bypass row-level security is refused at start-up. Neon (production) is never
+    # touched from CI.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -96,8 +98,10 @@ jobs:
         run: uv sync --locked --all-groups
       - name: Apply the schema (twice, to prove it is safe to re-run)
         run: |
-          psql -v ON_ERROR_STOP=1 -f infra/db/001_knowledge.sql
-          psql -v ON_ERROR_STOP=1 -f infra/db/001_knowledge.sql
+          for f in infra/db/001_knowledge.sql infra/db/002_chats.sql; do
+            psql -v ON_ERROR_STOP=1 -f "$f"
+            psql -v ON_ERROR_STOP=1 -f "$f"
+          done
       - name: Give the app role a one-time password
         run: |
           APP_PW="$(openssl rand -hex 16)"
@@ -105,9 +109,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "ALTER ROLE ra_app WITH LOGIN PASSWORD '$APP_PW'"
           echo "RA_TEST_DATABASE_URL=postgresql://ra_app:$APP_PW@localhost:5432/ra" >> "$GITHUB_ENV"
           echo "RA_TEST_DATABASE_ADMIN_URL=postgresql://$PGUSER:$PGPASSWORD@localhost:5432/ra" >> "$GITHUB_ENV"
-      - name: Knowledge base tests on Postgres (none may be skipped)
+      - name: Knowledge base and chat tests on Postgres (none may be skipped)
         run: |
-          uv run pytest tests/test_knowledge.py -v -rs | tee pytest.out
+          set -o pipefail
+          uv run pytest tests/test_knowledge.py tests/test_chats.py -v -rs | tee pytest.out
           ! grep -q SKIPPED pytest.out
       - name: CLI against Postgres
         run: |
@@ -115,6 +120,7 @@ jobs:
           uv run research-assistant kb seed
           uv run research-assistant kb search "release approval checklist" --role analyst
           uv run research-assistant kb search "release approval checklist" --role approver | grep release-approval-checklist
+          uv run research-assistant chats purge --days 90 | grep "Purged"
 
   web:
     # The Next.js sign-in screen (web/, docs/sign-in-ui.md). A fake publishable key is enough

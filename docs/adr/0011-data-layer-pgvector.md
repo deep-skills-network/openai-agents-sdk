@@ -21,9 +21,9 @@ in-memory or file based.
   rows against those values. The application role is not the table owner, so policies always apply.
 - **Retrieval:** filters are applied in the same SQL as the vector search (pre-filtering), with
   pgvector iterative index scans so filtered queries still return enough results.
-- **Chats:** the Agents SDK `SQLAlchemySession` (`openai-agents[sqlalchemy]` with `asyncpg`) keyed
-  by `user_id` and conversation id, plus a `conversations` table for titles and soft delete.
-  (Step 4b; revisit the driver choice there, see below.)
+- **Chats:** our own `chat_conversations` and `chat_messages` tables, keyed by tenant, user and
+  conversation id, with soft delete. (Changed in step 4b: the Agents SDK `SQLAlchemySession` was
+  the first plan; see the step 4b notes below.)
 
 ## Implementation notes (step 4a, knowledge base)
 
@@ -46,6 +46,24 @@ in-memory or file based.
 - **No database needed to learn it:** without `RA_DATABASE_URL`, an in-memory store applies the
   same rule in Python, seeded from `fixtures/kb/`. Both stores run the same tests.
 
+## Implementation notes (step 4b, saved chats)
+
+- `src/research_assistant/chats.py`, shared helpers `src/research_assistant/db.py`, schema
+  `infra/db/002_chats.sql`, guide `docs/saved-chats.md`.
+- **Why not `SQLAlchemySession`:** it needs an async driver (`asyncpg`), which we avoid for
+  Windows (see the driver note above), and its tables would sit outside our row-level security
+  policies. Our two tables use the same `set_config(..., true)` pattern as the knowledge base.
+- **Owner:** `(tenant_id, user_id)` from the verified principal. Policies compare both columns
+  with `app.tenant_id` and `app.user_id`. Messages carry the owner too, with a composite foreign
+  key to `(id, tenant_id, user_id)` of the chat, so a message cannot point at another user's chat.
+- **Not found, not forbidden:** another user's chat, a deleted chat and an id that is not a UUID
+  all return `404`.
+- **Delete:** soft (`deleted_at`). `research-assistant chats purge` deletes chats deleted longer
+  ago than `RA_CHAT_RETENTION_DAYS` (default 90). The `DELETE` policy allows only that, and only
+  when the purge sets `app.purge = 'on'`; the purge has no `WHERE`, the policy is the filter.
+- **What is stored:** the question and the final report. Saved messages are not replayed to the
+  model yet, because history is an injection channel; that comes with its own red-team case.
+
 ## Consequences
 
 - One database for documents, vectors, chats and audit rows keeps the demo simple.
@@ -54,7 +72,8 @@ in-memory or file based.
 
 ## Security impact
 
-Adds T11 (cross-tenant or cross-level retrieval leakage). Closes the residual risk in T7.
+Adds T11 (cross-tenant or cross-level retrieval leakage). Narrows T7: saved chats are isolated
+per user by the API and by row-level security.
 
 ## Cost impact
 
@@ -66,7 +85,9 @@ Free on Neon's free plan at course scale. A paid plan is needed only for always-
 against Postgres in CI's `postgres` job (a `pgvector/pgvector` container): every role and tenant
 finds exactly its documents, filtering happens before ranking, a missing scope returns nothing
 rather than everything, the body cannot set the scope, and a role that would bypass row-level
-security is refused.
+security is refused. `tests/test_chats.py` does the same for saved chats: another user or tenant
+gets nothing (and `404` over HTTP), raw SQL without the owner set sees no rows, an insert into
+another user's chat is refused, and purge removes only chats deleted before the retention period.
 
 ---
 

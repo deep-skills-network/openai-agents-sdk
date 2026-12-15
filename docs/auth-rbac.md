@@ -61,7 +61,8 @@ route to a permission. Anything not listed is refused.
 uv run pytest tests/test_auth_rbac.py -q
 ```
 
-Expected: `54 passed`. The tests make their own key pair and sign tokens with it.
+Expected: every test passes, none skipped. The role-by-route matrix grows by five tests for
+each route added to `rbac.yaml`. The tests make their own key pair and sign tokens with it.
 
 ### 2. The API with local tokens
 

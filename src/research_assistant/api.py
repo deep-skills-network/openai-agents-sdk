@@ -40,6 +40,15 @@ from research_assistant.auth import (
     principal_from_claims,
     verify_session_token,
 )
+from research_assistant.chats import (
+    DEFAULT_TITLE,
+    ChatError,
+    ChatStore,
+    NewMessage,
+    auto_title,
+    build_chat_store,
+    owner_for,
+)
 from research_assistant.config import Settings, get_settings
 from research_assistant.knowledge import (
     Document,
@@ -50,7 +59,14 @@ from research_assistant.knowledge import (
 )
 from research_assistant.policy import Policy, Principal, get_policy
 from research_assistant.prompts import PROMPT_VERSION
-from research_assistant.schemas import KbDocumentRequest, KbSearchRequest, ResearchRequest
+from research_assistant.schemas import (
+    ChatCreateRequest,
+    ChatMessageRequest,
+    ChatRenameRequest,
+    KbDocumentRequest,
+    KbSearchRequest,
+    ResearchRequest,
+)
 from research_assistant.service import ResearchService
 from research_assistant.workflows import WORKFLOWS
 
@@ -89,9 +105,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.limiter = RateLimiter(settings.rate_limit_per_minute)
     dsn = settings.database_url.get_secret_value() if settings.database_url else None
     app.state.kb = build_store(dsn, app.state.policy)
-    verify = getattr(app.state.kb, "verify", None)
-    if verify is not None:
-        await verify()  # refuses a database role that would bypass row-level security
+    app.state.chats = build_chat_store(dsn)
+    for store in (app.state.kb, app.state.chats):
+        verify = getattr(store, "verify", None)
+        if verify is not None:
+            await verify()  # refuses a database role that would bypass row-level security
     yield
 
 
@@ -235,13 +253,9 @@ def me(principal: Annotated[Principal, require(None)]) -> dict[str, Any]:
     return principal.public()
 
 
-@app.post("/api/research")
-async def research(
-    body: ResearchRequest,
-    request: Request,
-    principal: Annotated[Principal, require("research:run")],
-) -> StreamingResponse:
-    if body.workflow not in WORKFLOWS:
+def _check_research(request: Request, principal: Principal, workflow: str) -> None:
+    """Checks every research run shares: known workflow, live model allowed, rate limit."""
+    if workflow not in WORKFLOWS:
         raise HTTPException(
             status_code=422, detail=f"Unknown workflow. Choose from {sorted(WORKFLOWS)}."
         )
@@ -252,6 +266,15 @@ async def research(
             detail=f"Your role ({principal.role}) can run offline research only (model:live).",
         )
     request.app.state.limiter.check(client_key(request))
+
+
+@app.post("/api/research")
+async def research(
+    body: ResearchRequest,
+    request: Request,
+    principal: Annotated[Principal, require("research:run")],
+) -> StreamingResponse:
+    _check_research(request, principal, body.workflow)
     service: ResearchService = request.app.state.service
 
     async def events() -> AsyncIterator[str]:
@@ -317,6 +340,141 @@ async def kb_add_document(
     except KnowledgeError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return {"doc_id": doc.doc_id, "tenant_id": doc.tenant_id, "chunks": chunks}
+
+
+# ------------------------------------------------------------------ saved chats
+# Every route builds the owner from the token (owner_for) and passes it to the store. Another
+# user's chat, a deleted chat and an id that never existed all get the same 404: a 403 would
+# confirm that the chat exists (docs/saved-chats.md).
+
+CHAT_NOT_FOUND = "Chat not found."
+
+
+def _chats(request: Request) -> ChatStore:
+    store: ChatStore = request.app.state.chats
+    return store
+
+
+@app.get("/api/chats")
+async def chat_list(
+    request: Request, principal: Annotated[Principal, require("chats:read:own")]
+) -> dict[str, Any]:
+    store = _chats(request)
+    chats = await store.list_chats(owner_for(principal))
+    return {"backend": store.backend, "chats": [c.public() for c in chats]}
+
+
+@app.post("/api/chats", status_code=201)
+async def chat_create(
+    body: ChatCreateRequest,
+    request: Request,
+    principal: Annotated[Principal, require("chats:write:own")],
+) -> dict[str, Any]:
+    try:
+        conv = await _chats(request).create(owner_for(principal), body.title or DEFAULT_TITLE)
+    except ChatError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return conv.public(with_messages=True)
+
+
+# Declared before /api/chats/{chat_id}, or "export" would be taken for a chat id.
+@app.get("/api/chats/export")
+async def chat_export(
+    request: Request, principal: Annotated[Principal, require("chats:read:own")]
+) -> dict[str, Any]:
+    owner = owner_for(principal)
+    chats = await _chats(request).export(owner)
+    return {
+        "user_id": owner.user_id,
+        "tenant_id": owner.tenant_id,
+        "exported_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "chats": [c.public(with_messages=True) for c in chats],
+    }
+
+
+@app.get("/api/chats/{chat_id}")
+async def chat_get(
+    chat_id: str, request: Request, principal: Annotated[Principal, require("chats:read:own")]
+) -> dict[str, Any]:
+    conv = await _chats(request).get(owner_for(principal), chat_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail=CHAT_NOT_FOUND)
+    return conv.public(with_messages=True)
+
+
+@app.patch("/api/chats/{chat_id}")
+async def chat_rename(
+    chat_id: str,
+    body: ChatRenameRequest,
+    request: Request,
+    principal: Annotated[Principal, require("chats:write:own")],
+) -> dict[str, Any]:
+    owner = owner_for(principal)
+    store = _chats(request)
+    try:
+        renamed = await store.rename(owner, chat_id, body.title)
+    except ChatError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    conv = await store.get(owner, chat_id) if renamed else None
+    if conv is None:
+        raise HTTPException(status_code=404, detail=CHAT_NOT_FOUND)
+    return conv.public()
+
+
+@app.delete("/api/chats/{chat_id}", status_code=204)
+async def chat_delete(
+    chat_id: str, request: Request, principal: Annotated[Principal, require("chats:write:own")]
+) -> Response:
+    if not await _chats(request).delete(owner_for(principal), chat_id):
+        raise HTTPException(status_code=404, detail=CHAT_NOT_FOUND)
+    return Response(status_code=204)
+
+
+@app.post("/api/chats/{chat_id}/messages", status_code=201)
+async def chat_send(
+    chat_id: str,
+    body: ChatMessageRequest,
+    request: Request,
+    principal: Annotated[Principal, require("research:run")],
+) -> dict[str, Any]:
+    """Ask a question inside a saved chat: run the research, then save both sides.
+
+    Earlier messages are not sent to the model: each question is researched on its own.
+    """
+    if not principal.can("chats:write:own"):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Your role ({principal.role}) does not have chats:write:own.",
+        )
+    owner = owner_for(principal)
+    store = _chats(request)
+    conv = await store.get(owner, chat_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail=CHAT_NOT_FOUND)
+    _check_research(request, principal, body.workflow)
+    service: ResearchService = request.app.state.service
+    outcome = await service.run(
+        ResearchRequest(query=body.query, workflow=body.workflow),
+        user_id=principal.user_id,
+        principal=principal,
+    )
+    saved = await store.add_messages(
+        owner,
+        chat_id,
+        [
+            NewMessage("user", body.query),
+            NewMessage("assistant", outcome.markdown, outcome.metrics.run_id),
+        ],
+    )
+    if saved is None:  # deleted while the research ran
+        raise HTTPException(status_code=404, detail=CHAT_NOT_FOUND)
+    if not conv.messages and conv.title == DEFAULT_TITLE:
+        await store.rename(owner, chat_id, auto_title(body.query))
+    return {
+        "chat_id": conv.id,
+        "status": outcome.status,
+        "messages": [m.public() for m in saved],
+    }
 
 
 # Locally (uvicorn/Docker) serve the UI from ./public. On Vercel the platform serves
