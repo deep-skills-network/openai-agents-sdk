@@ -296,6 +296,15 @@ ROUTE_CALLS = {
             "access_level": "public",
         },
     ),
+    "POST /api/kb/uploads": (
+        "post",
+        "/api/kb/uploads",
+        {"title": "Route check", "body": "My own notes."},
+    ),
+    "GET /api/kb/uploads": ("get", "/api/kb/uploads", None),
+    "GET /api/kb/uploads/all": ("get", "/api/kb/uploads/all", None),
+    # Roles allowed through get 404 "Upload not found.", the rest 403.
+    "DELETE /api/kb/uploads/{doc_id}": ("delete", "/api/kb/uploads/upload-000000000000", None),
     # A random chat id: roles allowed through get 404 "Chat not found.", the rest 403.
     "GET /api/chats": ("get", "/api/chats", None),
     "POST /api/chats": ("post", "/api/chats", {"title": "Route check"}),

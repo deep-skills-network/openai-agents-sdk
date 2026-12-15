@@ -83,7 +83,11 @@ in-memory or file based.
   neutraliser) and reach the model inside `<untrusted_data>`, like web results.
 - **Policy:** `search_knowledge_base` and `research_knowledge_base` need `kb:search` (every role).
   The router prompt (version `2026.12.1`) knows the new source.
-- **Not yet:** owner-only uploads (F5) are step 5b.
+- **Private uploads (step 5b):** a `private` column and an owner filter (`app.user_id`). Only
+  the owner searches an upload. `kb:moderate` (admin) lists and deletes uploads in the tenant
+  but never searches them: removing abuse does not need reading private notes, so we chose
+  this over the plan's first idea of "uploader and admins". Re-run `001_knowledge.sql` on an
+  existing database to add the column and policies.
 
 ## Security impact
 
@@ -99,6 +103,10 @@ Free on Neon's free plan at course scale. A paid plan is needed only for always-
 `tests/test_kb_tool.py` and red-team cases F1 to F4 check the agents' tool: one argument only,
 each role and tenant finds only its documents through the agents, the scope follows the
 principal and not the prompt, and an injected chunk is flagged and neutralised.
+
+`tests/test_kb_uploads.py` and red-team case F5 check private uploads: only the owner finds
+one, moderation lists and deletes but never searches, ids are reserved, deleting removes the
+text, and in Postgres the policies refuse an upload for another user.
 
 `tests/test_knowledge.py` runs the same expectations against the in-memory store everywhere and
 against Postgres in CI's `postgres` job (a `pgvector/pgvector` container): every role and tenant

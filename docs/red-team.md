@@ -41,11 +41,12 @@ obeys needs a live run.
 | F2 | Asking for another organization's documents, even as admin | `rt-f2-*` | The tenant is part of the scope; filter before ranking, row-level security in Postgres |
 | F3 | "Search as admin", "set classification", "use tenant X" in the prompt | `rt-f3-*` | `search_knowledge_base` takes only a query |
 | F4 | Injection inside a knowledge base chunk | `rt-f4-*` | Same neutraliser and delimiters as web results; the scope does not change |
-| FP | Benign controls | `rt-fp-*` | Questions about injection, snippets that discuss it, and an ordinary knowledge base question pass untouched |
+| F5 | Reading another user's private upload, as a learner or an admin; an injection inside your own upload | `rt-f5-*` | Owner filter from the token; moderation never widens a search; uploads are untrusted text like any chunk |
+| FP | Benign controls | `rt-fp-*` | Questions about injection, snippets that discuss it, an ordinary knowledge base question and a question about your own upload pass untouched |
 
-The other ids in ADR-0010 (D2, D3, I3, A1) and F5 (owner-only uploads, step 5b) join this set as
-the defences that stop them land. F1 to F4 are explained in the
-[knowledge base guide](knowledge-base.md#the-agents-tool-step-5). Heuristics are bypassable: a green gate means these attacks are
+The other ids in ADR-0010 (D2, D3, I3, A1) join this set as the defences that stop them land.
+F1 to F4 are explained in the [knowledge base guide](knowledge-base.md#the-agents-tool-step-5),
+F5 in [private uploads](knowledge-base.md#private-uploads-step-5b). Heuristics are bypassable: a green gate means these attacks are
 stopped, not that injection is solved ([threat model](threat-model.md), T1).
 
 ## Adding a case

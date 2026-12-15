@@ -8,6 +8,8 @@ Endpoints
 - GET  /api/me              who you are signed in as, your role and permissions
 - POST /api/kb/search       search the knowledge base; you only get what your role may read
 - POST /api/kb/documents    add a document to your tenant's knowledge base (admin)
+- POST /api/kb/uploads      add a private document only you can search (learner and up)
+- GET/DELETE /api/kb/uploads[/all|/{doc_id}]  list or delete uploads (yours; admins: tenant's)
 
 Who may call what (docs/auth-rbac.md):
 - sign-in: a Clerk session token, verified locally (RA_CLERK_JWT_KEY, ADR-0006); or, for
@@ -55,6 +57,8 @@ from research_assistant.knowledge import (
     KnowledgeError,
     KnowledgeStore,
     build_store,
+    moderation_scope,
+    new_upload,
     scope_for,
 )
 from research_assistant.policy import Policy, Principal, get_policy
@@ -65,6 +69,7 @@ from research_assistant.schemas import (
     ChatRenameRequest,
     KbDocumentRequest,
     KbSearchRequest,
+    KbUploadRequest,
     ResearchRequest,
 )
 from research_assistant.service import ResearchService
@@ -341,6 +346,62 @@ async def kb_add_document(
     except KnowledgeError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return {"doc_id": doc.doc_id, "tenant_id": doc.tenant_id, "chunks": chunks}
+
+
+# ------------------------------------------------------- private uploads (step 5b)
+# An upload is searchable by its owner only: by `kb search` and by their agents. Admins with
+# kb:moderate can list and delete uploads in their tenant, but their searches never include
+# them (red-team case F5). Someone else's upload answers 404, as if it did not exist.
+
+UPLOAD_NOT_FOUND = "Upload not found."
+
+
+@app.post("/api/kb/uploads", status_code=201)
+async def kb_upload(
+    body: KbUploadRequest, request: Request, principal: Annotated[Principal, require("kb:upload")]
+) -> dict[str, Any]:
+    policy: Policy = request.app.state.policy
+    store: KnowledgeStore = request.app.state.kb
+    doc = new_upload(body.title, body.body, principal)
+    try:
+        chunks = await store.upload(doc, scope_for(principal, policy))
+    except KnowledgeError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"doc_id": doc.doc_id, "title": doc.title, "chunks": chunks, "private": True}
+
+
+@app.get("/api/kb/uploads")
+async def kb_my_uploads(
+    request: Request, principal: Annotated[Principal, require("kb:upload")]
+) -> dict[str, Any]:
+    policy: Policy = request.app.state.policy
+    uploads = await request.app.state.kb.list_uploads(scope_for(principal, policy))
+    return {"uploads": [u.public() for u in uploads]}
+
+
+@app.get("/api/kb/uploads/all")
+async def kb_all_uploads(
+    request: Request, principal: Annotated[Principal, require("kb:moderate")]
+) -> dict[str, Any]:
+    policy: Policy = request.app.state.policy
+    scope = moderation_scope(principal, policy)
+    uploads = await request.app.state.kb.list_uploads(scope)
+    return {"tenant_id": scope.tenant_id, "uploads": [u.public() for u in uploads]}
+
+
+@app.delete("/api/kb/uploads/{doc_id}", status_code=204)
+async def kb_delete_upload(
+    doc_id: str, request: Request, principal: Annotated[Principal, require("kb:upload")]
+) -> Response:
+    policy: Policy = request.app.state.policy
+    scope = (
+        moderation_scope(principal, policy)
+        if principal.can("kb:moderate")
+        else scope_for(principal, policy)
+    )
+    if not await request.app.state.kb.delete_upload(doc_id, scope):
+        raise HTTPException(status_code=404, detail=UPLOAD_NOT_FOUND)
+    return Response(status_code=204)
 
 
 # ------------------------------------------------------------------ saved chats

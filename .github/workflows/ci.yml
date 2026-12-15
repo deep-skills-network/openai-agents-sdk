@@ -112,7 +112,7 @@ jobs:
       - name: Knowledge base and chat tests on Postgres (none may be skipped)
         run: |
           set -o pipefail
-          uv run pytest tests/test_knowledge.py tests/test_chats.py -v -rs | tee pytest.out
+          uv run pytest tests/test_knowledge.py tests/test_kb_uploads.py tests/test_chats.py -v -rs | tee pytest.out
           ! grep -q SKIPPED pytest.out
       - name: CLI against Postgres
         run: |
