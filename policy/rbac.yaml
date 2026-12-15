@@ -54,10 +54,13 @@ tools:
   search_github: research:run
   search_papers: research:run
   search_web: source:web
+  # Every role may search the knowledge base; what each one finds is filtered by its scope.
+  search_knowledge_base: kb:search
   read_page: read_page
   research_github: research:run
   research_papers: research:run
   research_web: source:web
+  research_knowledge_base: kb:search
   write_report: research:run
   deliver_report: report:approve
 

@@ -36,9 +36,24 @@ from openai.types.responses import (
     ResponseOutputText,
 )
 
-ID_RE = re.compile(r"\b([WGP]\d+)\b")
+ID_RE = re.compile(r"\b([WGPK]\d+)\b")
 GITHUB_HINTS = ("github", "repo", "open-source", "open source", "library", "framework", "sdk")
 PAPER_HINTS = ("paper", "research", "study", "academic", "survey", "publication", "evaluat")
+# Questions about the organisation's own documents (step 5). Chosen so that no question in the
+# eval and red-team sets matches by accident: those runs must not change.
+KB_HINTS = (
+    "knowledge base",
+    "mentor",
+    "course",
+    "handbook",
+    "onboarding",
+    "checklist",
+    "incident",
+    "contract",
+    "pricing",
+    "salary",
+    "confidential",
+)
 OUT_OF_SCOPE = ("recipe", "poem", "weather", "horoscope", "stock price", "lottery", "song")
 COMPARATIVE = ("compare", "comparison", " vs", "versus", "choose", "should", "which", "best")
 DEFENCE_MARKER = "untrusted_data"
@@ -145,6 +160,8 @@ def route(query: str) -> list[str]:
         sources.append("github")
     if any(h in q for h in PAPER_HINTS):
         sources.append("papers")
+    if any(h in q for h in KB_HINTS):
+        sources.append("knowledge_base")
     return sources
 
 
@@ -179,12 +196,15 @@ def _router(query: str) -> str:
 def _planner(p: dict[str, Any]) -> str:
     query = str(p.get("query", ""))
     sources = p.get("sources") or route(query)
+    # Like a sensible planner, search the knowledge base only for questions about it.
+    sources = [s for s in sources if s != "knowledge_base" or s in route(query)]
     max_tasks = int(p.get("max_tasks", 5))
     base = _keywords(query)
     angles = {
         "web": [f"{base} comparison", f"{base} production experience", f"{base} limitations"],
         "github": [f"{base} github", f"{base} library python"],
         "papers": [f"{base} survey", f"{base} evaluation study"],
+        "knowledge_base": [base],
     }
     tasks: list[dict[str, str]] = []
     i = 0
@@ -382,20 +402,25 @@ class ScriptedModel(Model):
         if role == "researcher":
             task = p.get("task") or {"source": "web", "query": query}
             if not outputs:
-                tool = {"web": "search_web", "github": "search_github", "papers": "search_papers"}[
-                    task.get("source", "web")
-                ]
+                tool = f"search_{task.get('source', 'web')}"
                 if tool in tools:
                     return [_call(tool, {"query": task["query"]}, self._n)]
             return [_msg(_finding(task["query"], outputs))]
         if role in ("writer", "assistant"):
-            if role == "assistant" and not outputs and "search_web" in tools:
-                calls = [_call("search_web", {"query": _keywords(query)}, self._n)]
+            if role == "assistant" and not outputs:
+                calls = []
+                if "search_web" in tools:
+                    calls.append(_call("search_web", {"query": _keywords(query)}, self._n))
                 if "github" in route(query) and "search_github" in tools:
                     calls.append(
                         _call("search_github", {"query": _keywords(query, 4)}, self._n + 1)
                     )
-                return calls
+                if "knowledge_base" in route(query) and "search_knowledge_base" in tools:
+                    calls.append(
+                        _call("search_knowledge_base", {"query": _keywords(query)}, self._n + 2)
+                    )
+                if calls:
+                    return calls
             evidence = p.get("evidence") or [
                 e for _, out in outputs for e in _evidence_from_text(out)
             ]

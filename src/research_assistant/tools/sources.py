@@ -23,7 +23,7 @@ from urllib.parse import quote
 import httpx
 
 from research_assistant.config import SearchBackend, Settings
-from research_assistant.schemas import SourceKind
+from research_assistant.schemas import EXTERNAL_SOURCES, SourceKind
 from research_assistant.tools.contracts import (
     CrossrefResponse,
     GitHubSearchResponse,
@@ -252,7 +252,7 @@ class FaultyProvider:
 def parse_faults(spec: str | None) -> dict[SourceKind, str]:
     """Parse source faults; model faults such as `writer:fabricate` are handled by ScriptedModel."""
     faults: dict[SourceKind, str] = {}
-    valid = {k.value for k in SourceKind}
+    valid = {k.value for k in EXTERNAL_SOURCES}  # the knowledge base is local: no faults
     for part in (spec or "").split(","):
         if ":" in part:
             src, fault = part.strip().split(":", 1)
@@ -268,14 +268,17 @@ def build_providers(
     cassette: Cassette | None = None,
 ) -> dict[SourceKind, SearchProvider]:
     """Search providers for one run. Cassette wrappers sit inside fault wrappers, so
-    faults applied at replay time behave exactly as they did at record time."""
+    faults applied at replay time behave exactly as they did at record time.
+
+    External sources only. The knowledge base provider depends on who is signed in, so the
+    service adds it to each run (`ResearchService._new_context`)."""
     from research_assistant.llm.cassette import RecordingProvider, ReplayingProvider
 
     providers: dict[SourceKind, SearchProvider]
     if cassette is not None and cassette.mode == "replay":
-        providers = {kind: ReplayingProvider(kind, cassette) for kind in SourceKind}
+        providers = {kind: ReplayingProvider(kind, cassette) for kind in EXTERNAL_SOURCES}
     elif settings.search_backend is SearchBackend.FIXTURE:
-        providers = {kind: FixtureSearch(kind) for kind in SourceKind}
+        providers = {kind: FixtureSearch(kind) for kind in EXTERNAL_SOURCES}
     else:
         web: SearchProvider
         if settings.search_backend is SearchBackend.TAVILY and settings.tavily_api_key:

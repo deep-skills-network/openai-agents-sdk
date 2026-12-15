@@ -380,7 +380,11 @@ async def ctx(settings: Settings):
 def test_agent_build_removes_tools(ctx: ResearchContext) -> None:
     ctx.principal = POLICY.principal("u", "learner")
     agent = ctx.authorize_agent(team.assistant(ctx.models))
-    assert {t.name for t in agent.tools} == {"search_github", "search_papers"}
+    assert {t.name for t in agent.tools} == {
+        "search_github",
+        "search_papers",
+        "search_knowledge_base",
+    }
     assert "learner: search_web (removed)" in ctx.access_denials
 
     ctx.principal = POLICY.principal("u", "viewer")

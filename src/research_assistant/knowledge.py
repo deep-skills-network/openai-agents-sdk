@@ -24,14 +24,17 @@ import asyncio
 import hashlib
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+import structlog
 import yaml
 
 from research_assistant import db
 from research_assistant.policy import Policy, Principal
+from research_assistant.tools.evidence import RawHit
 
 EMBED_DIM = 256
 KB_FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "kb"
@@ -423,3 +426,44 @@ def build_store(database_url: str | None, policy: Policy) -> KnowledgeStore:
     if database_url:
         return PostgresKnowledgeStore(database_url, policy)
     return MemoryKnowledgeStore.seeded(policy)
+
+
+# ------------------------------------------------------------------- the agents' view (step 5)
+
+log = structlog.get_logger("research_assistant.knowledge")
+
+
+@dataclass
+class KnowledgeSearch:
+    """The knowledge base as a search source for the agents (`search_knowledge_base`).
+
+    The model supplies only the query. The scope comes from `scope()`, which the service binds
+    to the run's verified principal, so nothing the model writes can widen it: there is no
+    argument for a tenant, a level or a role (red-team case F3). Every hit is returned as
+    untrusted evidence, exactly like a web page (F4).
+    """
+
+    store: KnowledgeStore
+    scope: Callable[[], AccessScope]
+    name: str = "knowledge_base"
+
+    async def search(self, query: str, limit: int) -> list[RawHit]:
+        scope = self.scope()
+        hits = await self.store.search(query, scope, k=limit)
+        # Audit line: who searched, within which scope, and which chunks came back. The query
+        # text stays out of the log (it may hold personal data); the trace has it if enabled.
+        log.info(
+            "kb.search",
+            tenant_id=scope.tenant_id,
+            clearance=scope.clearance,
+            roles=list(scope.roles),
+            chunk_ids=[h.chunk_id for h in hits],
+        )
+        return [
+            RawHit(
+                title=f"{h.title} ({h.access_level})",
+                url=f"kb://{h.chunk_id}",
+                snippet=h.text,
+            )
+            for h in hits
+        ]

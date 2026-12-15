@@ -70,6 +70,21 @@ in-memory or file based.
 - Neon cold starts add latency to the first query after idle.
 - Free-plan limits (storage and compute hours) cap the size of the demo knowledge base.
 
+## Implementation notes (step 5, the agents' tool)
+
+- `search_knowledge_base(query)` in `tools/function_tools.py`; provider `KnowledgeSearch` in
+  `knowledge.py`; source `SourceKind.KB` (`"knowledge_base"`, evidence ids `K1`, `K2`, ...).
+- **Scope:** `ResearchService._new_context` binds the provider to
+  `scope_for(ctx.principal, policy)`, read at each search, so the principal the API sets from
+  the token is the one that counts. The model passes only the query.
+- **One store:** the API builds its knowledge base once and hands it to the research service, so
+  the agents and `POST /api/kb/search` read the same data under the same rules.
+- **Untrusted text:** chunks pass through `EvidenceStore.add` (cleaning, injection flags,
+  neutraliser) and reach the model inside `<untrusted_data>`, like web results.
+- **Policy:** `search_knowledge_base` and `research_knowledge_base` need `kb:search` (every role).
+  The router prompt (version `2026.12.1`) knows the new source.
+- **Not yet:** owner-only uploads (F5) are step 5b.
+
 ## Security impact
 
 Adds T11 (cross-tenant or cross-level retrieval leakage). Narrows T7: saved chats are isolated
@@ -80,6 +95,10 @@ per user by the API and by row-level security.
 Free on Neon's free plan at course scale. A paid plan is needed only for always-on compute or more storage.
 
 ## Verification
+
+`tests/test_kb_tool.py` and red-team cases F1 to F4 check the agents' tool: one argument only,
+each role and tenant finds only its documents through the agents, the scope follows the
+principal and not the prompt, and an injected chunk is flagged and neutralised.
 
 `tests/test_knowledge.py` runs the same expectations against the in-memory store everywhere and
 against Postgres in CI's `postgres` job (a `pgvector/pgvector` container): every role and tenant

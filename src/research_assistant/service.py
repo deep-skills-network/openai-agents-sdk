@@ -26,12 +26,19 @@ from research_assistant.budget import BudgetExceededError, RunBudget
 from research_assistant.config import Settings
 from research_assistant.context import ResearchContext
 from research_assistant.guardrails import screen_query
+from research_assistant.knowledge import KnowledgeSearch, KnowledgeStore, build_store, scope_for
 from research_assistant.llm.cassette import CassetteMissError
 from research_assistant.llm.providers import ModelFactory
 from research_assistant.observability import configure
-from research_assistant.policy import AccessDeniedError, Principal
+from research_assistant.policy import AccessDeniedError, Principal, get_policy
 from research_assistant.prompts import PROMPT_VERSION
-from research_assistant.schemas import ProgressEvent, ResearchOutcome, ResearchRequest, RunMetrics
+from research_assistant.schemas import (
+    ProgressEvent,
+    ResearchOutcome,
+    ResearchRequest,
+    RunMetrics,
+    SourceKind,
+)
 from research_assistant.store import RunStore
 from research_assistant.tools.http import make_client
 from research_assistant.tools.sources import build_providers
@@ -54,16 +61,24 @@ class ResearchService:
         faults: str | None = None,
         store: RunStore | None = None,
         persist: bool = True,
+        knowledge: KnowledgeStore | None = None,
     ) -> None:
         self.settings = settings
         self.faults = faults
         self.models = ModelFactory(settings, faults=faults)
         self.store = store or (RunStore(settings.data_dir) if persist else None)
+        self.policy = get_policy(settings.rbac_policy)
+        # The API passes its own store (verified at start-up). The CLI, notebooks and evals
+        # get the in-memory fixtures, or Postgres when RA_DATABASE_URL is set.
+        if knowledge is None:
+            dsn = settings.database_url.get_secret_value() if settings.database_url else None
+            knowledge = build_store(dsn, self.policy)
+        self.knowledge = knowledge
         configure(settings)
 
     def _new_context(self, http: Any, user_id: str) -> ResearchContext:
         s = self.settings
-        return ResearchContext(
+        ctx = ResearchContext(
             settings=s,
             models=self.models,
             providers=build_providers(s, http, self.faults, self.models.cassette),
@@ -77,6 +92,12 @@ class ResearchService:
             ),
             user_id=user_id,
         )
+        # The scope is read from ctx.principal at each search, after `stream` has set it
+        # from the verified token. The model can only pass a query.
+        ctx.providers[SourceKind.KB] = KnowledgeSearch(
+            self.knowledge, lambda: scope_for(ctx.principal, self.policy)
+        )
+        return ctx
 
     async def stream(
         self,
