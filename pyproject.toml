@@ -7,7 +7,7 @@ license = "MIT"
 authors = [{ name = "Sanjay Negi" }]
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "fastapi>=0.166.0",
+    "fastapi>=0.168.1",
     "httpx>=0.29.0",
     "openai-agents==0.27.0",
     "pydantic>=2.14.4",
@@ -15,7 +15,7 @@ dependencies = [
     "pyjwt[crypto]>=2.15.1",  # verify Clerk session tokens locally (ADR-0006)
     "psycopg[binary]>=3.3.2",  # Postgres knowledge base (ADR-0011), used when RA_DATABASE_URL is set
     "python-dotenv>=1.2.4",
-    "pyyaml>=6.0.4",  # policy/rbac.yaml (ADR-0007)
+    "pyyaml>=6.0.5",  # policy/rbac.yaml (ADR-0007)
     "structlog>=26.1.0",
     "tenacity>=9.2.1",
     "uvicorn[standard]>=0.56.0",
@@ -43,7 +43,7 @@ dev = [
 ]
 notebooks = [
     "ipykernel>=7.0.0",
-    "jupyterlab>=4.6.7",
+    "jupyterlab>=4.7.0",
     "nbclient>=0.11.0",
     "nbformat>=5.10.0",
 ]
