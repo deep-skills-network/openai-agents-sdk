@@ -97,7 +97,9 @@ The `-k` lines check one part at a time: `bucket` for `TokenBucket`; `transition
 ## Tasks
 
 1. **Architecture tour** (lab section 1): swap the model provider and a search provider without touching an agent.
+   *Done when* the lab's custom search provider returns results and no agent code changed.
 2. **Serve and stream** (section 2): call the API in-process and parse the SSE stream; trip auth and the rate limit.
+   *Done when* you've seen the stream's progress events, a request refused for auth and a request refused by the rate limit.
 3. **Platform limits** (section 3): check your config against Vercel Hobby limits.
    *Done when* the lab's assertion passes and you can explain the `RA_RUN_TIMEOUT_S` margin.
 4. **Deploy** following `docs/deployment/vercel.md` as a scripted demo to check the deployment, then in live mode with an access token and a low cost cap.
@@ -105,6 +107,7 @@ The `-k` lines check one part at a time: `bucket` for `TokenBucket`; `transition
 5. **Implement** `TokenBucket` (a shared rate-limiter shape) and `next_state` (job lifecycle).
    *Done when* `uv run pytest modules/m06-architecture-deployment -m module` passes.
 6. **Design exercise:** sketch topology B (job queue + worker) for 200 concurrent users with 3-minute runs. Mark what moves out of process (state, queue, delivery).
+   *Done when* your sketch answers each row of the lab's one-process versus topology B table (max run time, restarts, back-pressure, complexity). There is no model answer; M08's architecture review asks you to present this as your next step.
 
 ## Success criteria and autograder checks
 

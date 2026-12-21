@@ -85,12 +85,17 @@ The `-k` lines check one part at a time: `slis or p95 or empty` for `compute_sli
 ## Tasks
 
 1. **One run, three views** (lab section 1): JSON log line, spans, stored run record.
+   *Done when* you can find the same run id in all three views.
 2. **Where does the time go?** (section 2): per-span-type latency with simulated slow sources.
+   *Done when* you can name the leaf span type that takes most of the wall time, and why parent spans overlap their children.
 3. **SLIs from a batch** (section 3): 15 runs with a realistic fault mix.
+   *Done when* the lab prints SLIs from your `compute_slis` (task 5) and you've decided whether rejected and `degraded` runs count against success.
 4. **Cost model** (section 4): cost per run at `gpt-6-luna` list prices; find the biggest lever.
+   *Done when* you can name the stage that spends the most and the lever you'd pull first.
 5. **Implement** `compute_slis` and `detect_regression`.
    *Done when* `uv run pytest modules/m07-observability -m module` passes.
 6. **Incident drill** (section 5): baseline vs a "release" batch; use your `detect_regression` to raise the alarm.
+   *Done when* `detect_regression` flags the release batch and you can name the SLI that moved while success rate stayed green.
 
 ## Success criteria and autograder checks
 

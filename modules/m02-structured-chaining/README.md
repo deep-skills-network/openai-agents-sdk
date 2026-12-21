@@ -85,6 +85,7 @@ The `-k` lines check one part at a time: `recommendation` for `Recommendation` (
 3. **Context engineering** (lab section 5): measure the writer's input size and what's inside it.
    *Done when* you have estimated the writer's input cost at `gpt-6-luna` prices.
 4. **Implement `Recommendation`**: at least two options, the chosen option must be one of them, confidence is low/medium/high, rationale at least 20 characters.
+   *Done when* the `Recommendation` checks pass; task 5's command runs them with the rest.
 5. **Implement `enforce_plan`**: keep only allowed sources, drop duplicate queries (case/whitespace-insensitive), keep order, cap at `max_tasks`.
    *Done when* `uv run pytest modules/m02-structured-chaining -m module` passes.
 

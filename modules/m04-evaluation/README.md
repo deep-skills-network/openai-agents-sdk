@@ -93,12 +93,14 @@ The `-k` lines check one part at a time: `missing_sections` for `missing_section
    *Done when* you can name three categories that only make sense in a production eval set.
 2. **Compare all patterns**: `uv run python -m evals.run --workflow all` and read `evals/reports/latest.md`.
    *Done when* you can explain each failed case for `chain` and `single`.
-3. **Run the judge** (lab section 4) and read its rationale. Discuss correlated errors.
+3. **Run the judge** (lab section 4) and read its rationale. Note down how a judge from the same model family as the generator could share its errors.
+   *Done when* you can name one bias the lab lists for judges and say how it could hide a bad brief.
 4. **Implement** `missing_sections`, `cohen_kappa`, `wilson_interval`.
    *Done when* `uv run pytest modules/m04-evaluation -m module` passes.
 5. **Calibrate** (lab section 5): compute raw agreement and kappa on `labels.csv` with your functions.
    *Done when* you can say whether you'd trust this judge as a release gate, and why.
 6. **Add an eval case** to `dev.jsonl` for a failure you care about; re-run the gate.
+   *Done when* after `uv run python -m evals.run --workflow all`, the `cases` column in `evals/reports/latest.md` is one higher, and you can say which workflows pass your case (a workflow that misses it lists it under **Failed cases**).
 
 ## Success criteria and autograder checks
 

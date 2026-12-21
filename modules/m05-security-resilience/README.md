@@ -109,11 +109,15 @@ The `-k` lines check one part at a time: `redact or leaves` for `redact_secrets`
 ## Tasks
 
 1. **Read `docs/threat-model.md`** and pick the two threats you consider highest risk for a public demo.
+   *Done when* you have written down the two threats and the control this repo uses for each.
 2. **Injection lab** (section 2): run with `web:inject`, first with the defended writer, then with the rule removed.
    *Done when* you've seen the injected claim reach the report and then disappear, and you know which layer stopped it.
 3. **Guardrails** (section 3): trip the input, output (citation) and tool (SSRF) guardrails.
+   *Done when* you've seen all three refuse: the input questions rejected before any model call, the fabricated citation failing closed, and the unsafe URLs refused by `validate_url`.
 4. **Human in the loop** (section 4): approve and reject a delivery; retry a delivery and confirm nothing is sent twice.
+   *Done when* the retried delivery is a no-op and you can explain what the idempotency key is made of.
 5. **Resilience** (section 5): fault matrix with timeouts, 429s and total failure; record each run's status.
+   *Done when* you have a status for every row of the matrix and can explain why one dead source gives `degraded` and all dead gives `failed`.
 6. **Implement** `redact_secrets` and `is_public_destination`.
    *Done when* `uv run pytest modules/m05-security-resilience -m module` passes.
 

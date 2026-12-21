@@ -44,6 +44,31 @@ Set up once with [docs/getting-started.md](../docs/getting-started.md): install 
    **Testing** panel instead. `skipped` means not attempted yet; a failure names the rule you missed.
 5. **Do the quiz and the case study**, answering before you open the collapsed answers.
 
+A module is done when every task's "done when" holds, its autograder passes with no `skipped`
+checks, and you've answered the quiz and the case study before opening the answers. Keep your
+predictions, notes and design sketches in one file or notebook of your own; M08's architecture
+review draws on them.
+
+## If you're stuck
+
+Work down this list; each step usually answers the one before it.
+
+1. **The module's hints**, in order: H1 (where to look), H2 (mechanism), H3 (near-solution).
+2. **The failing check's message.** Run only that check with `-k <word>` and `-x`; it names the
+   rule you missed and shows what your code returned.
+3. **Scripted mode.** If a live run behaves oddly, run the same cell or command with
+   `RA_MODEL_PROVIDER=scripted` to separate your code from model behaviour
+   ([docs/testing-modes.md](../docs/testing-modes.md)).
+4. **Setup problems:** the troubleshooting table in
+   [docs/getting-started.md](../docs/getting-started.md#troubleshooting).
+5. **Still stuck, or found a mistake in the course:** open an issue on this repository with the
+   module, the exact command or cell, and the full output. Don't paste your `.env` or any key.
+
+## When you've finished the course
+
+You've finished when `uv run pytest modules -m module` passes with nothing skipped, and you've
+scored your M08 architecture review against its rubric and compared it with the model answer.
+
 ## Each module contains
 
 | File | What it is |
