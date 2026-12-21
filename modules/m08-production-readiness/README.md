@@ -94,12 +94,15 @@ The `-k` lines check one part at a time: `ships or blocks or regression or zero`
 ## Tasks
 
 1. **Versioning audit** (lab section 1): find where each artifact's version lives, and what a run record tells you.
+   *Done when* you can say what a run id lets you reconstruct, and what it still doesn't.
 2. **Break the release** (section 2): run the gate against a faulty candidate and read the failure.
    *Done when* you can name the failing check and the case that caught it.
 3. **CI walkthrough** (section 3): map each CI step to the failure it prevents.
+   *Done when* every step in `.github/workflows/ci.yml` has a failure next to it in your notes.
 4. **Implement** `release_decision` and `next_prompt_version`.
    *Done when* `uv run pytest modules/m08-production-readiness -m module` passes.
-5. **Runbook and rollback** (section 4): rehearse the rollback steps in `docs/runbook.md` on your Vercel deployment.
+5. **Runbook and rollback** (section 4): rehearse the rollback steps in `docs/runbook.md` on your Vercel deployment (from M06 task 4).
+   *Done when* you've promoted the previous deployment, checked `/api/health` on it, and noted how long the rollback took.
 6. **Architecture review:** prepare a 10-minute review of your deployment using the rubric. Score yourself with the rubric, then compare with the model answer below it (or present it to a mentor or peer).
 
 ## Success criteria and autograder checks

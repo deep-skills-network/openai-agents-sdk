@@ -91,8 +91,9 @@ uv sync --all-groups
 ```
 
 **2. Configure.** Copy the template, then edit `.env`: set `RA_MODEL_PROVIDER=openai` and your
-`OPENAI_API_KEY` for live mode (or `ollama` for a free local model). Leave it unchanged to start
-in scripted mode, with no key needed.
+`OPENAI_API_KEY` for live mode (or `ollama` for a free local model), and `RA_SEARCH_BACKEND=wikipedia`
+(keyless) so searches hit the live web rather than canned fixtures. Leave it unchanged to start
+in scripted mode, with no key needed. [Getting started](docs/getting-started.md#3-choose-a-mode-and-create-your-env) explains each mode.
 
 ```bash
 cp .env.example .env              # Windows PowerShell: Copy-Item .env.example .env
