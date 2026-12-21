@@ -1,4 +1,4 @@
-# infra/ (Level 3, coming as follow-up PRs)
+# infra/
 
 Here today:
 
@@ -6,15 +6,20 @@ Here today:
   role ([knowledge base](../docs/knowledge-base.md)). Run it as the database owner; safe to re-run.
 - `db/002_chats.sql`: saved chats per user, with row-level security
   ([saved chats](../docs/saved-chats.md)). Run it after 001, as the owner; safe to re-run.
+- `terraform/bootstrap/`: run once by a human admin. Terraform state bucket, GitHub OIDC roles
+  (plan, staging, production), image registry and budget alerts
+  ([deploying to AWS](../docs/deployment/aws.md)). Checked on every pull request by the
+  `terraform` workflow (fmt, validate, tflint, Checkov).
 
-Planned layout:
+Layout (step 6 fills in `envs/` and `modules/` next):
 
 ```
 infra/
 ├── db/            SQL applied to Postgres (Neon), in order
 └── terraform/
-    ├── modules/   network, ecs-service, worker, queue, secrets, database, observability
-    └── envs/      dev, prod (remote state with locking)
+    ├── bootstrap/ state bucket, OIDC roles, ECR, budgets (local state, run once)
+    ├── modules/   ui (S3 + CloudFront), api (Lambda), rate-limit table
+    └── envs/      staging, production (S3 state with use_lockfile)
 ```
 
 Principles: OpenTofu/Terraform, remote state, OIDC from GitHub Actions (no static keys),

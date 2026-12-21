@@ -26,6 +26,13 @@ Level 2 topology, all in one region:
 Level 3 moves the API to ECS Fargate behind an ALB when runs exceed Lambda's 15-minute limit or
 need a queue and worker.
 
+### Open question (step 6)
+
+CloudFront origin access control on a function URL replaces the viewer's `Authorization` header
+and needs a client-side body hash, so the Clerk token cannot travel as a Bearer header through it.
+The choice between keeping origin access control (token in its own header) and a secret origin
+header checked by the app is recorded in [deploying to AWS](../deployment/aws.md#open-design-question-blocks-6b).
+
 ## Consequences
 
 - Near-zero cost when idle; cold starts of a few seconds on the first request.
